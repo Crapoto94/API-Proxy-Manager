@@ -66,6 +66,8 @@ const swaggerOptions = {
 };
 
 const swaggerDocs = swaggerJsDoc(swaggerOptions);
+// Routes Sophos générées depuis un catalogue : leur doc OpenAPI est produite par le module.
+Object.assign(swaggerDocs.paths = swaggerDocs.paths || {}, require('./routes/sophos').openapiPaths);
 
 app.use(cors());
 // 30 Mo : les requêtes IA peuvent embarquer des pièces jointes (images / PDF) en base64.
@@ -392,6 +394,7 @@ async function startServer() {
     require('./routes/ai')(app, db, authenticateAdmin);
     require('./routes/proxy')(app, db, authenticateAdmin);
     require('./routes/o365')(app, db, authenticateAdmin);
+    require('./routes/sophos')(app, db, authenticateAdmin);
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);

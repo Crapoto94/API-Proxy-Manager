@@ -171,6 +171,17 @@ async function setupDb() {
             harvested_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
+        -- Sophos Central (antispam Sophos Email + XDR Query) : identifiant API "Service
+        -- Principal". tenant_id et data_region sont renseignés automatiquement via whoami.
+        CREATE TABLE IF NOT EXISTS sophos_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            client_id TEXT,
+            client_secret TEXT,
+            tenant_id TEXT,
+            data_region TEXT,
+            is_enabled INTEGER DEFAULT 0
+        );
+
         CREATE TABLE IF NOT EXISTS glpi_settings (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             url TEXT,
@@ -303,6 +314,7 @@ async function setupDb() {
     await db.run('INSERT OR IGNORE INTO security_settings (id) VALUES (1)');
     await db.run('INSERT OR IGNORE INTO o365_settings (id) VALUES (1)');
     await db.run('INSERT OR IGNORE INTO glpi_settings (id) VALUES (1)');
+    await db.run('INSERT OR IGNORE INTO sophos_settings (id) VALUES (1)');
     await db.run('INSERT OR IGNORE INTO ai_settings (id) VALUES (1)');
 
     // Seed des deux IA locales par défaut : vLLM Qwen3-Omni (LLM multimodal) et

@@ -28,6 +28,7 @@ const AVAILABLE_PERMISSIONS = [
   { route: '/logs', label: 'Logs Proxy', icon: ScrollText },
   { route: '/directory', label: 'Annuaire AD', icon: Shield },
   { route: '/o365', label: 'Messagerie O365', icon: Mail },
+  { route: '/sophos', label: 'Antispam Sophos', icon: Shield },
   { route: '/database', label: 'Oracle & Sync', icon: Database },
   { route: '/sql', label: 'SQL Explorer', icon: Search },
   { route: '/users', label: 'Utilisateurs & Rôles', icon: Users },

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { fuzzyAccentLDAPValue, decodeEntryAttrs, decodeLDAPString } = require('./ldap_helpers');
 const { prepareAttachments } = require('./ai-attachments');
+const sophos = require('./sophos');
 
 /**
  * @openapi
@@ -165,6 +166,7 @@ module.exports = (app, db, authenticateAdmin) => {
             else if (path.startsWith('/ai/query')) requiredPermission = 'ai_query';
             else if (path.startsWith('/ai/transcribe')) requiredPermission = 'ai_transcribe';
             else if (path.startsWith('/ai/models')) requiredPermission = 'ai_read';
+            else if (path.startsWith('/sophos/')) requiredPermission = sophos.sophosPermission(req.method, path);
 
             const authorizedRoutes = JSON.parse(appEntry.authorized_routes || '["*"]');
             
@@ -959,6 +961,12 @@ module.exports = (app, db, authenticateAdmin) => {
             res.status(500).json({ error: 'Failed to trigger harvest' });
         }
     });
+
+    // --- Sophos Central : Email (antispam, quarantaine, statut de délivrance, clawback,
+    // boîtes, S/MIME) et XDR Query. Routes générées depuis le catalogue de routes/sophos.js :
+    // /api/v1/sophos/email/<chemin Sophos> et /api/v1/sophos/xdr/<chemin Sophos>.
+    // Documentation Swagger : générée elle aussi (sophos.openapiPaths, fusionné dans server.js).
+    sophos.registerOperations(proxyRouter, sophos.getSophosClient(db), [verifyApiKey], '/sophos');
 
     // --- Monitoring: GLPI ---
     /**
