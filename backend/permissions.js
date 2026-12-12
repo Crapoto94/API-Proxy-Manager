@@ -12,6 +12,7 @@ const sophos = require('./routes/sophos');
  * Les segments reprennent la passerelle par clé API du DSIHUB (SEG_TO_SCOPE de
  * backend/shared/middleware.js d'AppDSI) : /api/v1/dsihub/tickets/… → /api/tickets/… côté DSIHUB,
  * accordé par le droit dsihub_tickets. Le préfixe « admin » est accepté (/dsihub/admin/rh/… → rh).
+ * La supervision externe (supext) n'y figure pas : le DSIHUB la réserve à une clé de périmètre « supext ».
  */
 const DSIHUB_SERVICES = [
     { scope: 'tickets', label: 'Tickets et résolution automatique', segments: ['tickets', 'auto-resolution'] },
@@ -43,7 +44,6 @@ const DSIHUB_SERVICES = [
     { scope: 'transcript', label: 'Transcriptions', segments: ['transcriptmanager'] },
     { scope: 'dxf', label: 'Plans (DXF)', segments: ['maps'] },
     { scope: 'oracle', label: 'Automatisations Oracle', segments: ['oracle-automation'] },
-    { scope: 'supext', label: 'Supervision externe (indicateurs de santé)', segments: ['supext'] },
 ];
 const DSIHUB_BY_SEGMENT = Object.fromEntries(DSIHUB_SERVICES.flatMap(s => s.segments.map(seg => [seg, s])));
 
