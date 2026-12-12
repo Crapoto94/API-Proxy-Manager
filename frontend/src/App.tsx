@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Children, isValidElement, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
@@ -24,7 +24,13 @@ import {
   History,
   UserCircle,
   Inbox,
-  ServerCrash
+  ServerCrash,
+  Layers,
+  Send,
+  FileText,
+  Smartphone,
+  BookOpen,
+  ChevronDown,
 } from 'lucide-react';
 import EmailTemplates from './pages/EmailTemplates';
 import AdminMessages from './pages/AdminMessages';
@@ -50,6 +56,37 @@ const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, chil
     </Link>
   );
 };
+
+/** Bloc replié / déplié du menu ; s'ouvre seul s'il contient la page affichée. État mémorisé. */
+const NavGroup: React.FC<{ id: string; title: string; hint: string; icon: any; tone: 'emerald' | 'blue'; children: React.ReactNode }> = ({ id, title, hint, icon: Icon, tone, children }) => {
+  const location = useLocation();
+  const key = `apm_nav_${id}`;
+  const items = Children.toArray(children).filter(c => isValidElement(c) && (c as any).type === SidebarLink) as React.ReactElement<any>[];
+  const containsActive = items.some(c => c.props.to.split('?')[0] === location.pathname);
+  const [open, setOpen] = useState(() => localStorage.getItem(key) !== '0');
+  useEffect(() => { if (containsActive && !open) setOpen(true); }, [containsActive]);
+  if (!items.length) return null;
+  const toggle = () => { const v = !open; setOpen(v); localStorage.setItem(key, v ? '1' : '0'); };
+  const c = tone === 'emerald' ? { bar: 'bg-emerald-400', text: 'text-emerald-300', icon: 'text-emerald-400' } : { bar: 'bg-blue-400', text: 'text-blue-300', icon: 'text-blue-400' };
+  return (
+    <div className="rounded-xl bg-white/[0.03] border border-white/5">
+      <button onClick={toggle} aria-expanded={open} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left">
+        <span className={`w-1 self-stretch rounded-full ${c.bar}`} />
+        <Icon size={16} className={`shrink-0 ${c.icon}`} />
+        <span className="flex-1 min-w-0">
+          <span className={`block text-[11px] font-black uppercase tracking-wider ${c.text}`}>{title}</span>
+          <span className="block text-[10px] text-slate-500 truncate">{hint}</span>
+        </span>
+        <ChevronDown size={14} className={`shrink-0 text-slate-500 transition-transform ${open ? '' : '-rotate-90'}`} />
+      </button>
+      {open && <div className="px-1.5 pb-1.5 space-y-0.5 [&_a]:py-1.5 [&_a]:text-[13px] [&_a]:gap-2.5 [&_a_svg]:w-4 [&_a_svg]:h-4">{children}</div>}
+    </div>
+  );
+};
+
+const NavLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="px-3 pt-2 pb-0.5 text-[9px] font-black uppercase tracking-widest text-slate-600">{children}</div>
+);
 
 /** Bas du menu : backends actifs (principal et secours), leur état et celui qu'utilise la console. */
 const BackendsStatus: React.FC = () => {
@@ -118,28 +155,37 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           <span>Console Admin</span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {hasPermission('/') && <SidebarLink to="/" icon={LayoutDashboard}>Dashboard</SidebarLink>}
-          {hasPermission('/mail-settings') && <SidebarLink to="/mail-settings" icon={Settings}>Mails SMTP</SidebarLink>}
-          {hasPermission('/mail-settings') && <SidebarLink to="/email-templates" icon={Mail}>Modèles de mail</SidebarLink>}
-          {hasPermission('/mail-settings') && <SidebarLink to="/messages" icon={MessageSquare}>Messages</SidebarLink>}
-          {hasPermission('/frizbi-settings') && <SidebarLink to="/frizbi-settings" icon={MessageSquare}>SMS Frizbi</SidebarLink>}
-          {hasPermission('/calendar') && <SidebarLink to="/calendar" icon={CalendarDays}>Calendrier & fermetures</SidebarLink>}
-          {hasPermission('/usage') && <SidebarLink to="/usage" icon={BarChart3}>Analyse des usages</SidebarLink>}
-          {hasPermission('/logs') && <SidebarLink to="/logs" icon={ScrollText}>Logs Proxy</SidebarLink>}
-          {hasPermission('/directory') && <SidebarLink to="/directory" icon={ShieldCheck}>Annuaire AD</SidebarLink>}
-          {hasPermission('/o365') && <SidebarLink to="/o365" icon={Mail}>Messagerie O365</SidebarLink>}
-          {hasPermission('/sophos') && <SidebarLink to="/sophos" icon={ShieldAlert}>Antispam Sophos</SidebarLink>}
-          {hasPermission('/ai-settings') && <SidebarLink to="/ai-settings" icon={Bot}>Intelligence Artificielle</SidebarLink>}
-          {(hasPermission('/nova') || hasPermission('/database')) && <SidebarLink to="/nova" icon={Database}>API Nova (Oracle)</SidebarLink>}
-          {hasPermission('/sql') && <SidebarLink to="/sql" icon={Search}>SQL Explorer</SidebarLink>}
-          {hasPermission('/users') && <SidebarLink to="/users" icon={Users}>Utilisateurs</SidebarLink>}
-          {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Clés API</SidebarLink>}
-          <SidebarLink to="/key-requests" icon={Inbox}>Demandes de clés</SidebarLink>
-          {hasPermission('/audit') && <SidebarLink to="/audit" icon={History}>Journal d'administration</SidebarLink>}
-          {hasPermission('/security') && <SidebarLink to="/security" icon={ShieldCheck}>Sécurité & Proxies</SidebarLink>}
-          {hasPermission('/architecture') && <SidebarLink to="/architecture" icon={Network}>Architecture & flux</SidebarLink>}
-          {hasPermission('/api-docs') && <SidebarLink to="/api-docs" icon={Database}>Documentation API</SidebarLink>}
+        <nav className="flex-1 overflow-y-auto p-3 space-y-3">
+          {hasPermission('/') && <SidebarLink to="/" icon={LayoutDashboard}>Tableau de bord</SidebarLink>}
+
+          <NavGroup id="services" title="Services de l'API" hint="Ce que l'APM offre aux applications" icon={Layers} tone="emerald">
+            {hasPermission('/directory') && <SidebarLink to="/directory" icon={ShieldCheck}>Annuaire AD / Entra ID</SidebarLink>}
+            {hasPermission('/o365') && <SidebarLink to="/o365" icon={Mail}>Messagerie O365</SidebarLink>}
+            {hasPermission('/mail-settings') && <SidebarLink to="/mail-settings" icon={Send}>Envoi de mails</SidebarLink>}
+            {hasPermission('/mail-settings') && <SidebarLink to="/email-templates" icon={FileText}>Modèles de mail</SidebarLink>}
+            {hasPermission('/mail-settings') && <SidebarLink to="/messages" icon={MessageSquare}>Messages</SidebarLink>}
+            {hasPermission('/frizbi-settings') && <SidebarLink to="/frizbi-settings" icon={Smartphone}>SMS Frizbi</SidebarLink>}
+            {hasPermission('/calendar') && <SidebarLink to="/calendar" icon={CalendarDays}>Calendrier & fermetures</SidebarLink>}
+            {hasPermission('/sophos') && <SidebarLink to="/sophos" icon={ShieldAlert}>Antispam Sophos</SidebarLink>}
+            {hasPermission('/ai-settings') && <SidebarLink to="/ai-settings" icon={Bot}>Intelligence artificielle</SidebarLink>}
+            {(hasPermission('/nova') || hasPermission('/database')) && <SidebarLink to="/nova" icon={Database}>API Nova (Oracle)</SidebarLink>}
+          </NavGroup>
+
+          <NavGroup id="admin" title="Administration de l'APM" hint="La console et l'API elles-mêmes" icon={Settings} tone="blue">
+            <NavLabel>Accès</NavLabel>
+            {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Clés API</SidebarLink>}
+            <SidebarLink to="/key-requests" icon={Inbox}>Demandes de clés</SidebarLink>
+            {hasPermission('/users') && <SidebarLink to="/users" icon={Users}>Utilisateurs & rôles</SidebarLink>}
+            <NavLabel>Suivi</NavLabel>
+            {hasPermission('/usage') && <SidebarLink to="/usage" icon={BarChart3}>Analyse des usages</SidebarLink>}
+            {hasPermission('/logs') && <SidebarLink to="/logs" icon={ScrollText}>Logs Proxy</SidebarLink>}
+            {hasPermission('/audit') && <SidebarLink to="/audit" icon={History}>Journal d'administration</SidebarLink>}
+            <NavLabel>Plateforme</NavLabel>
+            {hasPermission('/security') && <SidebarLink to="/security" icon={ShieldCheck}>Sécurité & haute dispo.</SidebarLink>}
+            {hasPermission('/architecture') && <SidebarLink to="/architecture" icon={Network}>Architecture & flux</SidebarLink>}
+            {hasPermission('/sql') && <SidebarLink to="/sql" icon={Search}>SQL Explorer</SidebarLink>}
+            {hasPermission('/api-docs') && <SidebarLink to="/api-docs" icon={BookOpen}>Documentation API</SidebarLink>}
+          </NavGroup>
         </nav>
 
         <div className="p-5 border-t border-white/5 space-y-4">
