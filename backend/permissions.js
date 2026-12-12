@@ -7,6 +7,57 @@
  */
 const sophos = require('./routes/sophos');
 
+/**
+ * Services du DSIHUB (AppDSI) relayés par /api/v1/dsihub/… : un droit de lecture par module.
+ * Les segments reprennent la passerelle par clé API du DSIHUB (SEG_TO_SCOPE de
+ * backend/shared/middleware.js d'AppDSI) : /api/v1/dsihub/tickets/… → /api/tickets/… côté DSIHUB,
+ * accordé par le droit dsihub_tickets. Le préfixe « admin » est accepté (/dsihub/admin/rh/… → rh).
+ */
+const DSIHUB_SERVICES = [
+    { scope: 'tickets', label: 'Tickets et résolution automatique', segments: ['tickets', 'auto-resolution'] },
+    { scope: 'tasks', label: 'Tâches', segments: ['tasks'] },
+    { scope: 'projets', label: 'Projets et revues de projets', segments: ['projets', 'revues'] },
+    { scope: 'parc', label: 'Parc informatique', segments: ['parc'] },
+    { scope: 'deploiements', label: 'Déploiements', segments: ['deploiements'] },
+    { scope: 'stocks', label: 'Stocks', segments: ['stocks'] },
+    { scope: 'consommables', label: 'Consommables', segments: ['consumable'] },
+    { scope: 'copieurs', label: 'Copieurs', segments: ['copieurs'] },
+    { scope: 'telecom', label: 'Télécom (lignes, factures)', segments: ['telecom'] },
+    { scope: 'lignes_mobiles', label: 'Lignes mobiles', segments: ['lignes-mobiles'] },
+    { scope: 'mobilite', label: 'Mobilité', segments: ['mobilite'] },
+    { scope: 'reseau', label: 'Réseau', segments: ['network'] },
+    { scope: 'infra', label: 'Infrastructure', segments: ['infra'] },
+    { scope: 'certificates', label: 'Certificats', segments: ['certificates'] },
+    { scope: 'contrats', label: 'Contrats', segments: ['contrats'] },
+    { scope: 'finance', label: 'Finances (budget, tiers, contacts)', segments: ['budget', 'finance', 'tiers', 'contacts'] },
+    { scope: 'rencontres', label: 'Rencontres budgétaires, directions et services', segments: ['rencontres-budgetaires', 'rencontres-reunions', 'directions-services', 'direction-emails'] },
+    { scope: 'rh', label: 'Ressources humaines', segments: ['rh'] },
+    { scope: 'ville', label: 'Référentiel Ville', segments: ['ville'] },
+    { scope: 'documents', label: 'Documents et GED', segments: ['documents', 'ged', 'storage'] },
+    { scope: 'calendrier', label: 'Calendrier DSI', segments: ['calendrier-dsi'] },
+    { scope: 'notes', label: 'Notes', segments: ['notes'] },
+    { scope: 'dashboard', label: 'Tableau de bord DSI', segments: ['dsi-dashboard'] },
+    { scope: 'glpi', label: 'GLPI', segments: ['glpi'] },
+    { scope: 'live', label: 'Live', segments: ['live'] },
+    { scope: 'mail', label: 'Collecte de mails', segments: ['mail-collector'] },
+    { scope: 'transcript', label: 'Transcriptions', segments: ['transcriptmanager'] },
+    { scope: 'dxf', label: 'Plans (DXF)', segments: ['maps'] },
+    { scope: 'oracle', label: 'Automatisations Oracle', segments: ['oracle-automation'] },
+    { scope: 'supext', label: 'Supervision externe (indicateurs de santé)', segments: ['supext'] },
+];
+const DSIHUB_BY_SEGMENT = Object.fromEntries(DSIHUB_SERVICES.flatMap(s => s.segments.map(seg => [seg, s])));
+
+/** Service DSIHUB visé par un chemin relayé (« /tickets/123 », « /admin/rh/agents ») ; null si inconnu. */
+function dsihubServiceForPath(rest) {
+    const parts = String(rest || '').split('?')[0].split('/').filter(Boolean);
+    // Segments « . » / « .. » (même encodés) ou antislash refusés : sinon /tickets/../rh serait
+    // autorisé au titre de « tickets » puis normalisé en /rh par le client HTTP.
+    const dec = (x) => { try { return decodeURIComponent(x); } catch { return null; } };
+    if (parts.some(x => { const d = dec(x); return d === null || d === '.' || d === '..' || /[\\/]/.test(d); })) return null;
+    const seg = parts[0] === 'admin' ? parts[1] : parts[0];
+    return DSIHUB_BY_SEGMENT[seg] || null;
+}
+
 // access : 'read' (consultation, aucune modification) ou 'write' (envoi, modification,
 // suppression). Les écrans proposent la lecture par défaut et l'écriture en option.
 const PERMISSIONS = [
@@ -34,6 +85,7 @@ const PERMISSIONS = [
     { id: 'ai_transcribe', label: 'Transcription audio', service: 'Intelligence Artificielle', access: 'read' },
     { id: 'nova_access', label: 'Relais vers API Nova (droits fins portés par les sous-clés)', service: 'API Nova', access: 'read' },
     { id: 'calendar_read', label: 'Fériés, vacances, ouverture de la mairie', service: 'Calendrier', access: 'read' },
+    ...DSIHUB_SERVICES.map(d => ({ id: `dsihub_${d.scope}`, label: d.label, service: 'DSIHUB', access: 'read' })),
 ];
 
 /**
@@ -62,6 +114,8 @@ function permissionForRequest(method, path) {
     if (path.startsWith('/sophos/')) return sophos.sophosPermission(method, path);
     if (path.startsWith('/nova/')) return 'nova_access';
     if (path.startsWith('/calendar/')) return 'calendar_read';
+    // Service inconnu : droit inexistant, donc refusé à toute clé qui n'a pas l'accès total.
+    if (path.startsWith('/dsihub/')) { const d = dsihubServiceForPath(path.slice('/dsihub'.length)); return d ? `dsihub_${d.scope}` : 'dsihub_inconnu'; }
     return null;
 }
 
@@ -104,4 +158,4 @@ async function migratePermissions(db) {
     console.log('[PERMISSIONS] Migration lecture/écriture appliquée');
 }
 
-module.exports = { PERMISSIONS, permissionForRequest, permissionForLoggedEndpoint, isControlEndpoint, migratePermissions };
+module.exports = { PERMISSIONS, DSIHUB_SERVICES, dsihubServiceForPath, permissionForRequest, permissionForLoggedEndpoint, isControlEndpoint, migratePermissions };

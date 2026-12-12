@@ -169,6 +169,7 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
             {hasPermission('/sophos') && <SidebarLink to="/sophos" icon={ShieldAlert}>Antispam Sophos</SidebarLink>}
             {hasPermission('/ai-settings') && <SidebarLink to="/ai-settings" icon={Bot}>Intelligence artificielle</SidebarLink>}
             {(hasPermission('/nova') || hasPermission('/database')) && <SidebarLink to="/nova" icon={Database}>API Nova (Oracle)</SidebarLink>}
+            {hasPermission('/dsihub') && <SidebarLink to="/dsihub" icon={Network}>Services du DSIHUB</SidebarLink>}
           </NavGroup>
 
           <NavGroup id="admin" title="Administration de l'APM" hint="La console et l'API elles-mêmes" icon={Settings} tone="blue">
@@ -266,6 +267,7 @@ import KeyRequests from './pages/KeyRequests';
 import SecuritySettings from './pages/SecuritySettings';
 import O365Settings from './pages/O365Settings';
 import SophosSettings from './pages/SophosSettings';
+import DsihubSettings from './pages/DsihubSettings';
 import AISettings from './pages/AISettings';
 import ProxyLogs from './pages/ProxyLogs';
 import Login from './pages/Login';
@@ -331,6 +333,7 @@ const App = () => {
           <Route path="/frizbi-settings" element={<FrizbiSettings />} />
           <Route path="/usage" element={<UsageAnalytics />} />
           <Route path="/nova" element={<NovaPage />} />
+          <Route path="/dsihub" element={<DsihubSettings />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/architecture" element={<ArchitecturePage />} />
           <Route path="/account" element={<AccountPage user={user} />} />

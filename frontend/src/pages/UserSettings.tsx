@@ -30,6 +30,7 @@ const PAGES: { route: string; label: string; group: string }[] = [
     { route: '/o365', label: 'Messagerie O365', group: 'Services' },
     { route: '/sophos', label: 'Antispam Sophos', group: 'Services' },
     { route: '/nova', label: 'API Nova (Oracle)', group: 'Services' },
+    { route: '/dsihub', label: 'Services du DSIHUB', group: 'Services' },
     { route: '/database', label: 'Oracle direct (obsolète)', group: 'Services' },
     { route: '/sql', label: 'SQL Explorer', group: 'Services' },
     { route: '/apps', label: 'Clés API', group: 'Administration' },

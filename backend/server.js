@@ -508,6 +508,7 @@ async function startServer() {
     require('./routes/sophos')(app, db, authenticateAdmin);
     require('./routes/usage')(app, db, authenticateAdmin);
     await require('./routes/nova')(app, db, authenticateAdmin);
+    await require('./routes/dsihub')(app, db, authenticateAdmin);
     await require('./routes/calendar')(app, db, authenticateAdmin);
     require('./routes/architecture')(app, db, authenticateAdmin);
     await require('./permissions').migratePermissions(db);

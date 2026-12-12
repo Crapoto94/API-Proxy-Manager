@@ -24,6 +24,7 @@ const DEPENDENCIES = [
     { id: 'smtp', name: 'Relais SMTP / Brevo', category: 'Messagerie', service: 'SMTP Mail', protocol: 'SMTP 587 (STARTTLS) ou HTTPS (API Brevo)', auth: 'Compte SMTP ou clé API Brevo', data: 'Mails envoyés pour les applications, alertes de l\'APM aux administrateurs', direction: 'APM → relais (envoi)', criticity: 'haute' },
     { id: 'frizbi', name: 'Frizbi (SMS)', category: 'Messagerie', service: 'Frizbi SMS', protocol: 'HTTPS 443', auth: 'OAuth2 (client id / secret)', data: 'SMS envoyés (numéro, texte), statuts de remise', direction: 'APM → Frizbi', criticity: 'moyenne' },
     { id: 'nova', name: 'API Nova (proxy Oracle)', category: 'Données métier', service: 'API Nova', protocol: 'HTTP (réseau interne)', auth: 'Jeton de service (administration) + sous-clé par application (données)', data: 'Finances (Sedit GF), RH (Sedit RH), patrimoine (Astech), Arpège, OpenSub : lecture, écritures limitées', direction: 'APM ↔ API Nova', criticity: 'haute' },
+    { id: 'dsihub', name: 'DSIHUB (AppDSI)', category: 'Données métier', service: 'DSIHUB', protocol: 'HTTP (réseau interne)', auth: 'Clé API du DSIHUB détenue par l\'APM (lecture seule), droit par service sur chaque clé APM', data: 'Tickets, parc, télécom, contrats, projets, finances, RH… : lecture seule, service par service', direction: 'APM → DSIHUB (lecture)', criticity: 'moyenne' },
     { id: 'oracle', name: 'Oracle (accès direct, obsolète)', category: 'Données métier', service: 'Oracle (direct, obsolète)', protocol: 'Oracle Net (1521)', auth: 'Compte Oracle', data: 'Requêtes SQL et synchronisations (remplacé par API Nova)', direction: 'APM → Oracle', criticity: 'basse' },
     { id: 'sophos', name: 'Sophos Central', category: 'Sécurité', service: 'Sophos Central', protocol: 'HTTPS 443', auth: 'OAuth2 client credentials', data: 'Quarantaine antispam, requêtes XDR', direction: 'APM ↔ Sophos', criticity: 'moyenne', fixedHosts: ['id.sophos.com', 'api.central.sophos.com'] },
     { id: 'glpi', name: 'GLPI', category: 'Assistance', service: 'GLPI', protocol: 'HTTPS (API REST)', auth: 'App token + user token', data: 'Tickets et statistiques (retiré du catalogue des droits)', direction: 'APM → GLPI (lecture)', criticity: 'basse' },
@@ -41,7 +42,7 @@ module.exports = function registerArchitecture(app, db, authenticateAdmin) {
     let cache = { key: null, at: 0, data: null };
 
     async function configured() {
-        const [ad, az, o365, mail, fz, ora, so, glpi, ai, novaApis, nova] = await Promise.all([
+        const [ad, az, o365, mail, fz, ora, so, glpi, ai, novaApis, nova, dsihub] = await Promise.all([
             get('SELECT host, port, is_enabled FROM ad_settings WHERE id = 1'),
             get('SELECT tenant_id, is_enabled FROM azure_ad_settings WHERE id = 1'),
             get('SELECT mailbox, is_enabled FROM o365_settings WHERE id = 1'),
@@ -53,6 +54,7 @@ module.exports = function registerArchitecture(app, db, authenticateAdmin) {
             get('SELECT ollama_url, ollama_enabled, vllm_url, vllm_enabled, whisper_url, whisper_enabled, groq_api_key IS NOT NULL AND groq_api_key <> \'\' groq, nvidia_api_key IS NOT NULL AND nvidia_api_key <> \'\' nvidia FROM ai_settings WHERE id = 1'),
             all('SELECT id, name, base_url, is_enabled FROM nova_apis ORDER BY sort, id'),
             get('SELECT is_enabled, service_token_enc IS NOT NULL tok FROM nova_settings WHERE id = 1'),
+            get('SELECT is_enabled, base_url, api_key_enc IS NOT NULL k FROM dsihub_settings WHERE id = 1'),
         ]);
         return {
             ad: { hosts: ad?.host ? [`${ad.host}:${ad.port || 389}`] : [], enabled: !!ad?.is_enabled },
@@ -61,6 +63,7 @@ module.exports = function registerArchitecture(app, db, authenticateAdmin) {
             smtp: { hosts: mail?.use_api ? [hostOf(mail.api_url || 'https://api.brevo.com')] : (mail?.smtp_host ? [`${mail.smtp_host}:${mail.smtp_port}`] : []), enabled: !!mail?.global_enable, note: mail?.use_api ? 'mode API Brevo' : 'mode SMTP' },
             frizbi: { hosts: fz?.api_url ? [hostOf(fz.api_url)] : [], enabled: !!fz?.is_enabled },
             nova: { hosts: novaApis.filter(a => a.is_enabled).map(a => `${hostOf(a.base_url)} (${a.name})`), enabled: !!nova?.is_enabled, note: nova?.tok ? 'jeton de service configuré' : 'jeton de service absent' },
+            dsihub: { hosts: dsihub?.base_url ? [hostOf(dsihub.base_url)] : [], enabled: !!dsihub?.is_enabled, note: dsihub?.k ? 'clé du DSIHUB configurée' : 'clé du DSIHUB absente' },
             oracle: { hosts: ora.map(o => `${o.host}:${o.port || 1521}/${o.service_name || ''} (${o.type})`), enabled: ora.some(o => o.is_enabled) },
             sophos: { hosts: [], enabled: !!so?.is_enabled, note: so?.data_region ? `région ${so.data_region}` : null },
             glpi: { hosts: glpi?.url ? [hostOf(glpi.url)] : [], enabled: !!glpi?.is_enabled },
