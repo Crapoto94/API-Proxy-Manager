@@ -359,14 +359,13 @@
       "Blocs repliables, état mémorisé ; le bloc de la page affichée s'ouvre seul"
     ]
   },
-  "pending": {
+  "990b459": {
     "version": "2.4.0",
     "title": "Guichet de clés automatique pour les applications",
     "summary": [
       "Une application peut demander elle-même sa clé au déploiement (socle VibeCore) : la demande arrive dans « Demandes de clés » avec la mention « guichet automatique »",
       "Une fois accordée, l'application récupère sa clé seule, une seule fois ; ses contacts sont prévenus par mail de la décision",
       "Validation possible par un opérateur sur le serveur (script), tracée au journal d'administration ; clés temporaires (date d'expiration) acceptées à la validation"
-    ],
-    "base": "6650d6d"
+    ]
   }
 }
