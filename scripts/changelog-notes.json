@@ -332,14 +332,13 @@
       "Architecture : appels de contrôle IA exclus et appels attribués au fournisseur réel"
     ]
   },
-  "pending": {
+  "ea5995b": {
     "version": "2.1.0",
     "title": "Version et historique des pushs",
     "summary": [
       "Numéro de version affiché dans la console et sur chaque backend",
       "Page « Historique des versions » : une synthèse par push sur le dépôt, avec ses commits",
       "Backends actifs (principal et secours) affichés en bas du menu, avec celui qu'utilise la console"
-    ],
-    "base": "6e17b8f"
+    ]
   }
 }

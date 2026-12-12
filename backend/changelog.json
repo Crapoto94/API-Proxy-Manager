@@ -1,11 +1,11 @@
 {
   "current": "2.1.0",
-  "generated_at": "2026-12-12T12:39:22.481Z",
+  "generated_at": "2026-12-12T12:39:33.831Z",
   "releases": [
     {
       "version": "2.1.0",
-      "date": "2026-12-12T12:39:22.479Z",
-      "commit": null,
+      "date": "2026-12-12T13:39:26+01:00",
+      "commit": "ea5995b",
       "title": "Version et historique des pushs",
       "summary": [
         "Numéro de version affiché dans la console et sur chaque backend",
