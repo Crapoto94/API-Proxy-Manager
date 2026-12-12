@@ -111,7 +111,7 @@ const ArchitecturePage: React.FC = () => {
                     <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2"><Network className="text-blue-600" /> Architecture & flux</h2>
                     <p className="text-slate-500 text-sm font-medium">Documentation technique générée à partir de la configuration et des appels réels — {new Date(d.generated_at).toLocaleString('fr-FR')}</p>
                 </div>
-                <div className="flex gap-2 print:hidden">
+                <div className="flex flex-wrap gap-2 print:hidden">
                     <select value={days} onChange={e => setDays(Number(e.target.value))} className="text-xs border border-slate-200 rounded-md px-2 py-2 bg-white">
                         {[7, 30, 90, 365].map(n => <option key={n} value={n}>{n} jours</option>)}
                     </select>

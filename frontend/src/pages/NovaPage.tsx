@@ -135,7 +135,7 @@ const NovaPage: React.FC = () => {
                 <div className="space-y-3">
                     <div className="flex items-center gap-2">
                         <h3 className="text-lg font-black text-slate-900">{current.name}</h3>
-                        <div className="flex border border-slate-200 rounded overflow-hidden bg-white">
+                        <div className="flex flex-wrap border border-slate-200 rounded overflow-hidden bg-white">
                             {([['stats', 'Statistiques', BarChart3], ['keys', 'Toutes les clés', KeyRound], ['audit', "Journal d'accès", ScrollText]] as const).map(([v, l, I]) => (
                                 <button key={v} onClick={() => setTab(v)} className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1 ${tab === v ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'}`}><I size={12} />{l}</button>
                             ))}

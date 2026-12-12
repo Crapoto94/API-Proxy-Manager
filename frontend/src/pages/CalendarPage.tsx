@@ -74,7 +74,7 @@ const CalendarPage: React.FC = () => {
                     <span className="w-36 text-center capitalize">{MONTHS[month.getMonth()]} {month.getFullYear()}</span>
                     <button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="p-0.5 hover:bg-slate-200 rounded"><ChevronRight size={16} /></button>
                 </span>} actions={
-                    <div className="flex gap-2 text-[10px] font-bold text-slate-500">
+                    <div className="flex flex-wrap gap-2 text-[10px] font-bold text-slate-500">
                         <span><span className="inline-block w-2.5 h-2.5 bg-emerald-100 border border-emerald-300 mr-1" />ouvert</span>
                         <span><span className="inline-block w-2.5 h-2.5 bg-slate-100 border border-slate-300 mr-1" />fermé</span>
                         <span><span className="inline-block w-2.5 h-2.5 bg-rose-100 border border-rose-300 mr-1" />férié / fermeture</span>

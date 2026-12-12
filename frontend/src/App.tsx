@@ -47,7 +47,11 @@ const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, chil
 };
 
 const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLogout: () => void, user: any }) => {
-  const [isSidebarOpen, setSidebarOpen] = useState(true);
+  // Smartphone / tablette : menu replié par défaut (tiroir), refermé après chaque navigation
+  const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 1024;
+  const [isSidebarOpen, setSidebarOpen] = useState(() => !isNarrow());
+  const location = useLocation();
+  useEffect(() => { if (isNarrow()) setSidebarOpen(false); }, [location.pathname]);
   const [isEditingApi, setIsEditingApi] = useState(false);
   const [newApiUrl, setNewApiUrl] = useState(API_BASE_URL);
 
@@ -62,6 +66,8 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
 
   return (
     <div className="h-screen bg-slate-100 flex overflow-hidden">
+      {/* Voile derrière le menu ouvert sur mobile : un appui le referme */}
+      {isSidebarOpen && <div className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" onClick={() => setSidebarOpen(false)} />}
       {/* Sidebar */}
       <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-[#1a2234] text-[#a3b1cc] flex flex-col border-r border-slate-900 transition-transform duration-300 transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="flex items-center gap-3 p-6 border-b border-white/5 font-extrabold text-[#f8fafc] tracking-tight">
@@ -157,16 +163,16 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between z-40">
-          <div className="flex items-center gap-4">
+        <header className="h-14 lg:h-16 bg-white border-b border-slate-200 px-3 lg:px-8 flex items-center justify-between z-30 shrink-0">
+          <div className="flex items-center gap-2 lg:gap-4 min-w-0">
             <button className="lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-all" onClick={() => setSidebarOpen(!isSidebarOpen)}>
               {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <div className="flex items-center gap-2 font-semibold text-sm">
-               <span className="text-slate-400">Admin</span>
-               <span className="text-slate-300">/</span>
-               <span className="text-slate-800">APM Manager</span>
-               <span className="text-slate-300 mx-1">•</span>
+            <div className="flex items-center gap-2 font-semibold text-sm min-w-0">
+               <span className="hidden sm:inline text-slate-400">Admin</span>
+               <span className="hidden sm:inline text-slate-300">/</span>
+               <span className="text-slate-800 truncate">APM Manager</span>
+               <span className="hidden sm:inline text-slate-300 mx-1">•</span>
                <span className="bg-slate-100 px-2 py-0.5 rounded text-[10px] font-black text-blue-600 uppercase tabular-nums">{user?.username || 'Guest'}</span>
             </div>
           </div>
@@ -176,13 +182,13 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
             <button className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-all border border-slate-200 bg-slate-50">
               <Bell size={18} />
             </button>
-            <button className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all border border-slate-200 bg-slate-50">
+            <button onClick={onLogout} title="Déconnexion" className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all border border-slate-200 bg-slate-50">
               <LogOut size={18} />
             </button>
           </div>
         </header>
 
-        <section className="flex-1 p-8 overflow-y-auto bg-slate-50">
+        <section className="flex-1 p-3 sm:p-5 lg:p-8 overflow-y-auto overflow-x-hidden bg-slate-50">
           {children}
         </section>
       </main>

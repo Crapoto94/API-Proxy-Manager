@@ -133,11 +133,11 @@ const ProxyLogs: React.FC = () => {
                     </select>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <Clock size={16} className="text-slate-400" />
                     <input 
                         type="datetime-local" 
-                        className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
+                        className="min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
                         value={startDate}
                         onChange={e => setStartDate(e.target.value)}
                         placeholder="Début"
@@ -145,7 +145,7 @@ const ProxyLogs: React.FC = () => {
                     <span className="text-slate-300">à</span>
                     <input 
                         type="datetime-local" 
-                        className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
+                        className="min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
                         value={endDate}
                         onChange={e => setEndDate(e.target.value)}
                         placeholder="Fin"
