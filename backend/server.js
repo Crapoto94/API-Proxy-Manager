@@ -510,6 +510,8 @@ async function startServer() {
     await require('./backup')(app, db, authenticateAdmin);
     await require('./anomalies').setupAnomalies(app, db, authenticateAdmin);
     await require('./monthly_report').setupMonthlyReport(app, db, authenticateAdmin);
+    require('./key_sheet')(app, db, authenticateAdmin);
+    await require('./key_requests')(app, db, { authenticateJWT, authenticateAdmin });
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);

@@ -22,7 +22,8 @@ import {
   CalendarDays,
   Network,
   History,
-  UserCircle
+  UserCircle,
+  Inbox
 } from 'lucide-react';
 import { API_BASE_URL, setApiBaseUrl } from './config';
 
@@ -90,6 +91,7 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           {hasPermission('/sql') && <SidebarLink to="/sql" icon={Search}>SQL Explorer</SidebarLink>}
           {hasPermission('/users') && <SidebarLink to="/users" icon={Users}>Utilisateurs</SidebarLink>}
           {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Clés API</SidebarLink>}
+          <SidebarLink to="/key-requests" icon={Inbox}>Demandes de clés</SidebarLink>
           {hasPermission('/audit') && <SidebarLink to="/audit" icon={History}>Journal d'administration</SidebarLink>}
           {hasPermission('/security') && <SidebarLink to="/security" icon={ShieldCheck}>Sécurité & Proxies</SidebarLink>}
           {hasPermission('/architecture') && <SidebarLink to="/architecture" icon={Network}>Architecture & flux</SidebarLink>}
@@ -211,6 +213,8 @@ import OracleSettings from './pages/OracleSettings';
 import ApiDocs from './pages/ApiDocs';
 import UserSettings from './pages/UserSettings';
 import AppManagement from './pages/AppManagement';
+import KeySheet from './pages/KeySheet';
+import KeyRequests from './pages/KeyRequests';
 import SecuritySettings from './pages/SecuritySettings';
 import O365Settings from './pages/O365Settings';
 import SophosSettings from './pages/SophosSettings';
@@ -287,6 +291,8 @@ const App = () => {
           <Route path="/sql" element={<AdminSQL />} />
           <Route path="/users" element={<UserSettings />} />
           <Route path="/apps" element={<AppManagement />} />
+          <Route path="/apps/:id/fiche" element={<KeySheet />} />
+          <Route path="/key-requests" element={<KeyRequests isAdmin={user?.role === 'admin'} />} />
           <Route path="/security" element={<SecuritySettings />} />
           <Route path="/o365" element={<O365Settings />} />
           <Route path="/sophos" element={<SophosSettings />} />

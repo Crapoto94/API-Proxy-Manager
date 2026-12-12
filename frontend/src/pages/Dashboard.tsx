@@ -30,6 +30,7 @@ const Dashboard: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [lastUpdate, setLastUpdate] = useState(new Date());
     const [recentCount, setRecentCount] = useState(12);
+    const [anomalies, setAnomalies] = useState<any[]>([]);
 
     const fetchData = async () => {
         try {
@@ -37,6 +38,7 @@ const Dashboard: React.FC = () => {
             setData(res.data);
             setError(null);
             setLastUpdate(new Date());
+            axios.get(`${API_BASE}/admin/anomalies`).then(r => setAnomalies(r.data.current || [])).catch(() => setAnomalies([]));
         } catch (err: any) {
             setError(err.response?.data?.error || err.message);
         }
@@ -62,7 +64,7 @@ const Dashboard: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-300">
             <div className="flex items-end justify-between gap-4 flex-wrap">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-900">Tableau de bord</h2>
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900">Tableau de bord</h2>
                     <p className="text-slate-500 text-sm font-medium flex items-center gap-2">
                         Activité de l'API Proxy Manager en temps réel
                         <span className="inline-block w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
@@ -72,7 +74,7 @@ const Dashboard: React.FC = () => {
                     <Link to="/usage" className="text-xs font-black text-white bg-blue-600 hover:bg-blue-700 px-3 py-2 rounded-md flex items-center gap-1.5">
                         <BarChart3 size={14} /> Analyse des usages
                     </Link>
-                    <span className="text-[10px] font-black text-slate-400 bg-white px-3 py-2 rounded-md border border-slate-200 uppercase tracking-wider">
+                    <span className="hidden sm:inline text-[10px] font-black text-slate-400 bg-white px-3 py-2 rounded-md border border-slate-200 uppercase tracking-wider">
                         MAJ {lastUpdate.toLocaleTimeString('fr-FR')}
                     </span>
                 </div>
@@ -81,7 +83,7 @@ const Dashboard: React.FC = () => {
             {error && <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-md">Actualisation impossible : {error}</div>}
 
             {/* KPI */}
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="grid grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
                 <Kpi label="Requêtes 24 h" value={fmtNum(k.requests_24h)} sub={`${fmtNum(Math.round(k.requests_24h / 24))} / heure en moyenne`} icon={Activity} />
                 <Kpi label="Erreurs 24 h" value={fmtNum(k.errors_24h)} sub={`taux ${fmtPct(k.error_rate_24h)}`} tone={k.error_rate_24h > 0.05 ? 'bad' : k.error_rate_24h > 0.01 ? 'warn' : 'good'} icon={AlertTriangle} />
                 <Kpi label="Temps de réponse" value={k.avg_ms_24h != null ? `${fmtNum(k.avg_ms_24h)} ms` : '—'} sub={k.avg_ms_24h != null ? 'moyenne 24 h' : 'mesuré depuis cette version'} icon={Clock} />
@@ -89,6 +91,17 @@ const Dashboard: React.FC = () => {
                 <Kpi label="Requêtes 7 jours" value={fmtNum(k.requests_7d)} sub={`${fmtNum(Math.round(k.requests_7d / 7))} / jour`} icon={BarChart3} />
                 <Kpi label="Historique total" value={fmtNum(k.requests_total)} sub="détaillé + archivé" icon={History} />
             </div>
+
+            {anomalies.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-md divide-y divide-amber-100">
+                    {anomalies.slice(0, 5).map((a, i) => (
+                        <Link key={i} to="/usage" className="px-3 py-2 text-xs text-amber-900 flex items-start gap-2 hover:bg-amber-100/60">
+                            <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                            <span><b>{a.name}</b> : {a.title}</span>
+                        </Link>
+                    ))}
+                </div>
+            )}
 
             {data.unknown_key_24h > 0 && (
                 <div className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-md flex items-center gap-2">
@@ -140,8 +153,20 @@ const Dashboard: React.FC = () => {
                         </div>
                     }
                 >
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
+                    <div className="sm:hidden divide-y divide-slate-50">
+                        {data.recent.slice(0, recentCount).map((l: any) => (
+                            <div key={l.id} className="px-3 py-1.5 text-xs flex items-center gap-2">
+                                <span className={`font-black px-1 py-0.5 rounded text-[10px] ${statusCls(l.status)}`}>{l.status}</span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="font-bold text-slate-900 truncate">{l.app_id ? (l.app_name || `#${l.app_id}`) : <span className="text-amber-600">clé inconnue</span>}</div>
+                                    <div className="text-[10px] text-slate-500 truncate">{l.method} {String(l.endpoint).replace(/^\/api\/v1/, '')}</div>
+                                </div>
+                                <span className="text-[10px] text-slate-400 font-mono shrink-0">{fmtTime(l.timestamp)}</span>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="overflow-x-auto hidden sm:block">
+                        <table data-desktop-only className="w-full text-xs">
                             <thead className="text-[10px] uppercase text-slate-400 font-black bg-slate-50/60">
                                 <tr><th className="text-left px-3 py-2">Heure</th><th className="text-left px-2">Application</th><th className="text-left px-2">Requête</th><th className="px-2">Statut</th><th className="text-right px-3">Durée</th></tr>
                             </thead>
@@ -166,12 +191,21 @@ const Dashboard: React.FC = () => {
                 </Panel>
 
                 {/* Applications connectées */}
-                <Panel
+                <Panel className="order-first xl:order-none"
                     title={`Applications connectées (${data.apps.length})`} icon={Box} bodyClassName=""
                     actions={<Link to="/apps" className="text-[10px] font-black text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded flex items-center gap-1">Gérer <ExternalLink size={11} /></Link>}
                 >
-                    <div className="overflow-auto max-h-[460px]">
-                        <table className="w-full text-xs">
+                    <div className="sm:hidden divide-y divide-slate-50">
+                        {[...data.apps].filter((a: any) => a.is_active).sort((a: any, b: any) => b.calls_24h - a.calls_24h || b.calls_7d - a.calls_7d).map((a: any) => (
+                            <Link key={a.id} to={`/apps/${a.id}/fiche`} className="px-3 py-2 flex items-center gap-2 text-xs">
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${a.calls_24h ? 'bg-emerald-500' : a.calls_7d ? 'bg-amber-400' : 'bg-slate-300'}`} />
+                                <span className="font-bold text-slate-900 flex-1 truncate">{a.name}</span>
+                                <span className="text-right shrink-0"><b className="text-slate-900">{fmtNum(a.calls_24h)}</b>{a.errors_24h ? <span className="text-rose-600 font-bold"> ({a.errors_24h})</span> : null}<span className="block text-[10px] text-slate-400">{fmtAgo(a.last_call)}</span></span>
+                            </Link>
+                        ))}
+                    </div>
+                    <div className="overflow-auto max-h-[460px] hidden sm:block">
+                        <table data-desktop-only className="w-full text-xs">
                             <thead className="text-[10px] uppercase text-slate-400 font-black bg-slate-50 sticky top-0">
                                 <tr><th className="text-left px-3 py-2">Application</th><th className="text-right px-2">24 h</th><th className="text-right px-2">7 j</th><th className="text-left px-2">Dernier appel</th><th className="text-left px-3">Droits</th></tr>
                             </thead>

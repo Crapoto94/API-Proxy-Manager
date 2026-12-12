@@ -107,13 +107,13 @@ export const HBarList: React.FC<{ items: { label: string; value: number; sub?: s
 export const Kpi: React.FC<{ label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'default' | 'good' | 'warn' | 'bad'; icon?: React.ElementType }> = ({ label, value, sub, tone = 'default', icon: Icon }) => {
     const toneCls = { default: 'text-slate-900', good: 'text-emerald-600', warn: 'text-amber-600', bad: 'text-rose-600' }[tone];
     return (
-        <div className="bg-white px-4 py-3 rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{label}</p>
-                {Icon && <Icon size={14} className="text-slate-300" />}
+        <div className="bg-white px-2.5 py-2 sm:px-4 sm:py-3 rounded-lg border border-slate-200 min-w-0">
+            <div className="flex items-center justify-between gap-1">
+                <p className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider leading-tight">{label}</p>
+                {Icon && <Icon size={14} className="text-slate-300 shrink-0 hidden sm:block" />}
             </div>
-            <p className={`text-xl font-black mt-0.5 ${toneCls}`}>{value}</p>
-            {sub && <p className="text-[10px] text-slate-500 font-medium mt-0.5">{sub}</p>}
+            <p className={`text-lg sm:text-xl font-black mt-0.5 ${toneCls} truncate`}>{value}</p>
+            {sub && <p className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">{sub}</p>}
         </div>
     );
 };

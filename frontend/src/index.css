@@ -30,3 +30,10 @@
   main section table:not([data-desktop-only]) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   main section pre { max-width: 100%; overflow-x: auto; }
 }
+
+/* Impression (fiche de clé, rapports) : seulement le contenu */
+@media print {
+  aside, main > header { display: none !important; }
+  html, body, #root, main, main section { background: #fff !important; overflow: visible !important; height: auto !important; padding: 0 !important; }
+  @page { margin: 14mm; }
+}

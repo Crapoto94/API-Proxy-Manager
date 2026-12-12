@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
-    Plus, Search, KeyRound, Trash2, Copy, Loader2, Power, Pencil, ScrollText, BarChart3,
+    FileText, Plus, Search, KeyRound, Trash2, Copy, Loader2, Power, Pencil, ScrollText, BarChart3,
     ChevronDown, ChevronRight, X, AlertTriangle, Eye, PenLine, Database, RefreshCw
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
@@ -183,6 +183,7 @@ const AppManagement: React.FC = () => {
                                                 : <span className="text-slate-300">—</span>}
                                         </td>
                                         <td className="px-3 text-right whitespace-nowrap">
+                                            <Link to={`/apps/${a.id}/fiche`} className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded" title="Fiche de la clé (imprimable)"><FileText size={14} /></Link>
                                             <button onClick={() => setEditing(a)} className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded" title="Modifier les droits"><Pencil size={14} /></button>
                                             <button onClick={() => navigate(`/usage?app=${a.id}`)} className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded" title="Statistiques d'usage"><BarChart3 size={14} /></button>
                                             <button onClick={() => navigate(`/logs?app=${a.id}`)} className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded" title="Journaux"><ScrollText size={14} /></button>

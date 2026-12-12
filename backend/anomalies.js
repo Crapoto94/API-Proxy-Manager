@@ -102,9 +102,11 @@ async function setupAnomalies(app, db, authenticateAdmin) {
     await db.exec(`CREATE TABLE IF NOT EXISTS anomaly_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, app_id INTEGER, name TEXT, title TEXT, sent_at DATETIME DEFAULT CURRENT_TIMESTAMP);
         CREATE INDEX IF NOT EXISTS idx_anomaly_alerts ON anomaly_alerts(kind, app_id, sent_at);`);
     app.locals.noteInvalidKey = noteInvalidKey;
+    const cache = { t: 0, v: [] };
     app.get('/api/admin/anomalies', authenticateAdmin, async (req, res) => {
+            if (Date.now() - cache.t > 60e3) { cache.v = await detect(db).catch(() => cache.v); cache.t = Date.now(); }
         try {
-            res.json({ current: await detect(db), recent: await db.all("SELECT * FROM anomaly_alerts WHERE sent_at >= datetime('now', '-30 days') ORDER BY id DESC LIMIT 100") });
+            res.json({ current: cache.v, recent: await db.all("SELECT * FROM anomaly_alerts WHERE sent_at >= datetime('now', '-30 days') ORDER BY id DESC LIMIT 100") });
         } catch (e) { res.status(500).json({ message: e.message }); }
     });
     const run = () => runAnomalyCheck(app, db).catch(e => console.error('[ANOMALIE] Contrôle en échec :', e.message));

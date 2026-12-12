@@ -299,6 +299,7 @@ module.exports = async function registerNova(app, db, authenticateAdmin) {
         catCache = { at: Date.now(), data };
         return data;
     }
+    app.locals.novaCatalogues = catalogues;
     app.get('/api/admin/nova/catalogues', authenticateAdmin, async (req, res) => {
         try { res.json(await catalogues(!!req.query.refresh)); } catch (e) { fail(res, e); }
     });
