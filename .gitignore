@@ -29,3 +29,5 @@ backend/backups/
 # Données des backends (bases opérationnelles et journaux, une par nœud)
 backend/data/
 backend/data-node*/
+# Certificats et clés TLS générés sur le serveur
+certs/

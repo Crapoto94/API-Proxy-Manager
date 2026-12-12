@@ -26,6 +26,8 @@ import {
   Inbox,
   ServerCrash
 } from 'lucide-react';
+import EmailTemplates from './pages/EmailTemplates';
+import AdminMessages from './pages/AdminMessages';
 import Changelog from './pages/Changelog';
 import { useActiveBackend, getBackends, getPrimaryBackend } from './failover';
 
@@ -119,6 +121,8 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           {hasPermission('/') && <SidebarLink to="/" icon={LayoutDashboard}>Dashboard</SidebarLink>}
           {hasPermission('/mail-settings') && <SidebarLink to="/mail-settings" icon={Settings}>Mails SMTP</SidebarLink>}
+          {hasPermission('/mail-settings') && <SidebarLink to="/email-templates" icon={Mail}>Modèles de mail</SidebarLink>}
+          {hasPermission('/mail-settings') && <SidebarLink to="/messages" icon={MessageSquare}>Messages</SidebarLink>}
           {hasPermission('/frizbi-settings') && <SidebarLink to="/frizbi-settings" icon={MessageSquare}>SMS Frizbi</SidebarLink>}
           {hasPermission('/calendar') && <SidebarLink to="/calendar" icon={CalendarDays}>Calendrier & fermetures</SidebarLink>}
           {hasPermission('/usage') && <SidebarLink to="/usage" icon={BarChart3}>Analyse des usages</SidebarLink>}
@@ -276,6 +280,8 @@ const App = () => {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/mail-settings" element={<MailSettings />} />
+          <Route path="/email-templates" element={<EmailTemplates />} />
+          <Route path="/messages" element={<AdminMessages />} />
           <Route path="/frizbi-settings" element={<FrizbiSettings />} />
           <Route path="/usage" element={<UsageAnalytics />} />
           <Route path="/nova" element={<NovaPage />} />

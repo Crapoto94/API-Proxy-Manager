@@ -1,8 +1,23 @@
 module.exports = function(app, db, authenticateAdmin) {
     // Email Templates API
+    // Deux schémas existent : récent (name, content) et historique importé d'AppDSI (slug, label, body,
+    // context), celui de la base de prod. Les colonnes sont détectées pour que la page fonctionne avec les deux.
+    let cols = null;
+    const tplCols = async () => {
+        if (!cols) {
+            const names = (await db.all('PRAGMA table_info(email_templates)')).map(c => c.name);
+            cols = names.includes('body')
+                ? { name: 'label', content: 'body', slug: names.includes('slug') }
+                : { name: 'name', content: 'content', slug: false };
+        }
+        return cols;
+    };
+    const slugify = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `modele_${Date.now()}`;
+
     app.get('/api/email-templates', authenticateAdmin, async (req, res) => {
         try {
-            const templates = await db.all('SELECT id, name, subject, content FROM email_templates');
+            const c = await tplCols();
+            const templates = await db.all(`SELECT id, ${c.name} AS name, subject, ${c.content} AS content${c.slug ? ', slug' : ''} FROM email_templates ORDER BY id`);
             res.json(templates);
         } catch (error) {
             res.status(500).json({ message: 'Erreur lors de la récupération des modèles', error: error.message });
@@ -12,7 +27,9 @@ module.exports = function(app, db, authenticateAdmin) {
     app.post('/api/email-templates', authenticateAdmin, async (req, res) => {
         const { name, subject, content } = req.body;
         try {
-            await db.run('INSERT INTO email_templates (name, subject, content) VALUES (?, ?, ?)', [name, subject, content]);
+            const c = await tplCols();
+            if (c.slug) await db.run(`INSERT INTO email_templates (slug, ${c.name}, subject, ${c.content}) VALUES (?, ?, ?, ?)`, [slugify(name), name, subject, content]);
+            else await db.run(`INSERT INTO email_templates (${c.name}, subject, ${c.content}) VALUES (?, ?, ?)`, [name, subject, content]);
             res.json({ message: 'Modèle créé avec succès' });
         } catch (error) {
             res.status(500).json({ message: 'Erreur lors de la création du modèle', error: error.message });
@@ -22,7 +39,8 @@ module.exports = function(app, db, authenticateAdmin) {
     app.put('/api/email-templates/:id', authenticateAdmin, async (req, res) => {
         const { name, subject, content } = req.body;
         try {
-            await db.run('UPDATE email_templates SET name = ?, subject = ?, content = ? WHERE id = ?', [name, subject, content, req.params.id]);
+            const c = await tplCols();
+            await db.run(`UPDATE email_templates SET ${c.name} = ?, subject = ?, ${c.content} = ? WHERE id = ?`, [name, subject, content, req.params.id]);
             res.json({ message: 'Modèle mis à jour avec succès' });
         } catch (error) {
             res.status(500).json({ message: 'Erreur lors de la mise à jour du modèle', error: error.message });

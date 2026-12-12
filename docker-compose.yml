@@ -15,7 +15,7 @@ x-backend-env: &backend-env
   LOGS_DB_PATH: /app/data/logs.sqlite
   CLUSTER_SECRET: ${CLUSTER_SECRET:-}
   # id|nom|URL interne|URL publique (applications)|chemin console|priorité (la plus basse = principal)
-  CLUSTER_NODES: "node1|APM principal|http://backend:8001|https://api.ivry.local||1;node2|APM secours|http://backend2:8001|http://10.103.130.106:8002|/node2|2"
+  CLUSTER_NODES: "node1|APM principal|http://backend:8001|https://api.ivry.local||1;node2|APM secours|http://backend2:8001|https://10.103.130.106:8002|/node2|2"
 
 services:
   backend:
@@ -37,8 +37,7 @@ services:
     image: apm-backend:latest
     container_name: apm-backend2
     restart: always
-    ports:
-      - "8002:8001"
+    # Pas de port publié : accès direct en HTTPS par apm-frontend (https://10.103.130.106:8002)
     volumes:
       - ./backend/data-node2:/app/data
       - ./backups/node2:/app/backups
@@ -59,5 +58,8 @@ services:
     restart: always
     ports:
       - "9000:80"
+      - "8002:8443"   # HTTPS direct vers le backend de secours (certificat dans ./certs)
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     depends_on:
       - backend
