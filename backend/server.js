@@ -86,7 +86,7 @@ const authenticateJWT = (req, res, next) => {
     if (authHeader) {
         const token = authHeader.split(' ')[1];
         jwt.verify(token, SECRET_KEY, (err, user) => {
-            if (err) return res.sendStatus(403);
+            if (err || user.purpose) return res.sendStatus(403);
             req.user = user;
             next();
         });
@@ -100,7 +100,7 @@ const authenticateAdmin = (req, res, next) => {
     if (authHeader) {
         const token = authHeader.split(' ')[1];
         jwt.verify(token, SECRET_KEY, (err, user) => {
-            if (err) return res.status(403).json({ message: 'Token invalide ou expiré' });
+            if (err || user.purpose) return res.status(403).json({ message: 'Token invalide ou expiré' });
             if (user.role !== 'admin') return res.status(403).json({ message: 'Droits insuffisants' });
             req.user = user;
             next();
@@ -114,6 +114,33 @@ let db;
 
 async function startServer() {
     db = await setupDb();
+    // Journal des actions d'administration : avant toutes les routes (middleware)
+    await require('./admin_audit')(app, db, authenticateAdmin);
+    app.locals.notifySecurity = (evt) => require('./key_alerts').notifyKeyChange(app, db, evt);
+
+    const issueToken = async (user) => {
+        let permissions = [];
+        if (user.role === 'admin') {
+            // Les admins ont accès à tout, on laissera le frontend gérer, mais mettons ["*"]
+            permissions = ["*"];
+        } else {
+            const roleObj = await db.get('SELECT permissions FROM roles WHERE name = ?', [user.role]);
+            if (roleObj && roleObj.permissions) {
+                try { permissions = JSON.parse(roleObj.permissions); } catch (e) {}
+            }
+        }
+        const token = jwt.sign({
+            id: user.id,
+            username: user.username,
+            role: user.role,
+            permissions,
+            is_ad: user.is_ad
+        }, SECRET_KEY, { expiresIn: '10h' });
+        return { token, user: { id: user.id, username: user.username, role: user.role, permissions, is_ad: user.is_ad } };
+    };
+
+    // Double authentification (facultative, activée par chaque utilisateur)
+    await require('./mfa')(app, db, { authenticateJWT, authenticateAdmin, getSecret: () => SECRET_KEY, issueToken });
     
     // --- DATA RECOVERY SCRIPT (from DsiHUB) ---
     try {
@@ -295,26 +322,6 @@ async function startServer() {
         const normalize = (s) => String(s || '').trim().toLowerCase().normalize('NFC');
         const targetUsername = normalize(username);
 
-        const issueToken = async (user) => {
-            let permissions = [];
-            if (user.role === 'admin') {
-                // Les admins ont accès à tout, on laissera le frontend gérer, mais mettons ["*"]
-                permissions = ["*"];
-            } else {
-                const roleObj = await db.get('SELECT permissions FROM roles WHERE name = ?', [user.role]);
-                if (roleObj && roleObj.permissions) {
-                    try { permissions = JSON.parse(roleObj.permissions); } catch (e) {}
-                }
-            }
-            const token = jwt.sign({
-                id: user.id,
-                username: user.username,
-                role: user.role,
-                permissions,
-                is_ad: user.is_ad
-            }, SECRET_KEY);
-            return { token, user: { id: user.id, username: user.username, role: user.role, permissions, is_ad: user.is_ad } };
-        };
 
         try {
             const allUsers = await db.all('SELECT * FROM users');
@@ -356,7 +363,7 @@ async function startServer() {
                             await db.run('UPDATE users SET is_ad = 1 WHERE id = ?', [user.id]);
                             user.is_ad = 1;
                         }
-                        return res.json(await issueToken(user));
+                        return res.json(await app.locals.completeLogin(user));
                     }
                 }
             }
@@ -371,7 +378,7 @@ async function startServer() {
                 return res.status(401).json({ message: 'Identifiants invalides' });
             }
 
-            res.json(await issueToken(user));
+            res.json(await app.locals.completeLogin(user));
         } catch (error) {
             console.error('[AUTH ERROR]', error);
             res.status(500).json({ message: error.message });
@@ -428,6 +435,7 @@ async function startServer() {
     require('./routes/usage')(app, db, authenticateAdmin);
     await require('./routes/nova')(app, db, authenticateAdmin);
     await require('./routes/calendar')(app, db, authenticateAdmin);
+    require('./routes/architecture')(app, db, authenticateAdmin);
     await require('./permissions').migratePermissions(db);
 
     app.listen(PORT, () => {

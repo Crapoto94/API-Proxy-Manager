@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { ShieldCheck, User, Lock, AlertCircle, Loader2 } from 'lucide-react';
+import { ShieldCheck, User, Lock, AlertCircle, Loader2, KeyRound } from 'lucide-react';
 import { API_BASE_URL, setApiBaseUrl } from '../config';
 import { Settings } from 'lucide-react';
 
@@ -11,6 +11,8 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
     const [isLoading, setIsLoading] = useState(false);
     const [showSettings, setShowSettings] = useState(false);
     const [tempApiUrl, setTempApiUrl] = useState(API_BASE_URL);
+    const [mfa, setMfa] = useState<{ token: string; username: string } | null>(null);
+    const [code, setCode] = useState('');
 
     const handleSaveSettings = () => {
         setApiBaseUrl(tempApiUrl);
@@ -24,10 +26,21 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
         setError('');
         
         try {
+            if (mfa) {
+                const res = await axios.post(`${API_BASE_URL}/api/auth/login/mfa`, { mfa_token: mfa.token, code });
+                onLogin(res.data.token, res.data.user);
+                return;
+            }
             const res = await axios.post(`${API_BASE_URL}/api/auth/login`, { username, password });
+            if (res.data.mfa_required) {
+                // Compte protégé par la double authentification : 2e étape
+                setMfa({ token: res.data.mfa_token, username: res.data.username }); setPassword(''); setCode('');
+                return;
+            }
             onLogin(res.data.token, res.data.user);
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Identifiants invalides');
+            setError(err.response?.data?.message || (mfa ? 'Code incorrect' : 'Identifiants invalides'));
+            if (mfa && [401, 429].includes(err.response?.status) && /expirée|essais|reconnectez/i.test(err.response?.data?.message || '')) setMfa(null);
         } finally {
             setIsLoading(false);
         }
@@ -56,6 +69,23 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        {mfa ? (
+                        <div className="space-y-2">
+                            <p className="text-sm text-slate-300 text-center">Double authentification pour <b className="text-white">{mfa.username}</b>.<br /><span className="text-xs text-slate-400">Saisissez le code à 6 chiffres de votre application d'authentification, ou un code de secours.</span></p>
+                            <div className="relative group">
+                                <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-blue-400 transition-colors" size={18} />
+                                <input
+                                    type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus
+                                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500/50 focus:ring-4 ring-blue-500/10 transition-all font-mono text-lg tracking-[0.3em]"
+                                    placeholder="123456"
+                                    value={code}
+                                    onChange={e => setCode(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <button type="button" onClick={() => { setMfa(null); setError(''); }} className="text-[11px] font-bold text-slate-400 hover:text-blue-400">← Changer de compte</button>
+                        </div>
+                        ) : (<>
                         <div className="space-y-2">
                             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Utilisateur</label>
                             <div className="relative group">
@@ -86,6 +116,8 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
                             </div>
                         </div>
 
+                        </>)}
+
                         {error && (
                             <div className="flex items-center gap-2 text-rose-400 text-xs font-bold bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 animate-in slide-in-from-top-2">
                                 <AlertCircle size={14} />
@@ -98,7 +130,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
                             disabled={isLoading}
                             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-2xl shadow-[0_4px_20px_rgba(37,99,235,0.3)] hover:shadow-[0_4px_25px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100"
                         >
-                            {isLoading ? <Loader2 className="animate-spin" size={20} /> : 'SE CONNECTER'}
+                            {isLoading ? <Loader2 className="animate-spin" size={20} /> : (mfa ? 'VALIDER LE CODE' : 'SE CONNECTER')}
                         </button>
                     </form>
 

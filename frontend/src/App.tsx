@@ -19,7 +19,10 @@ import {
   Bot,
   ShieldAlert,
   BarChart3,
-  CalendarDays
+  CalendarDays,
+  Network,
+  History,
+  UserCircle
 } from 'lucide-react';
 import { API_BASE_URL, setApiBaseUrl } from './config';
 
@@ -81,7 +84,9 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           {hasPermission('/sql') && <SidebarLink to="/sql" icon={Search}>SQL Explorer</SidebarLink>}
           {hasPermission('/users') && <SidebarLink to="/users" icon={Users}>Utilisateurs</SidebarLink>}
           {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Clés API</SidebarLink>}
+          {hasPermission('/audit') && <SidebarLink to="/audit" icon={History}>Journal d'administration</SidebarLink>}
           {hasPermission('/security') && <SidebarLink to="/security" icon={ShieldCheck}>Sécurité & Proxies</SidebarLink>}
+          {hasPermission('/architecture') && <SidebarLink to="/architecture" icon={Network}>Architecture & flux</SidebarLink>}
           {hasPermission('/api-docs') && <SidebarLink to="/api-docs" icon={Database}>Documentation API</SidebarLink>}
         </nav>
 
@@ -137,7 +142,8 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
             </div>
           </div>
           
-          <div className="pt-2">
+          <div className="pt-2 space-y-1">
+            <SidebarLink to="/account" icon={UserCircle}>Mon compte</SidebarLink>
             <button 
               onClick={onLogout}
               className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-slate-400 hover:text-rose-400 hover:bg-rose-500/5 rounded-lg transition-all"
@@ -188,6 +194,9 @@ import Dashboard from './pages/Dashboard';
 import UsageAnalytics from './pages/UsageAnalytics';
 import NovaPage from './pages/NovaPage';
 import CalendarPage from './pages/CalendarPage';
+import ArchitecturePage from './pages/ArchitecturePage';
+import AccountPage from './pages/AccountPage';
+import AdminAuditPage from './pages/AdminAuditPage';
 import MailSettings from './pages/MailSettings';
 import FrizbiSettings from './pages/FrizbiSettings';
 import AdminSQL from './pages/AdminSQL';
@@ -203,6 +212,15 @@ import AISettings from './pages/AISettings';
 import ProxyLogs from './pages/ProxyLogs';
 import Login from './pages/Login';
 
+// Jeton ajouté à chaque requête, lu au moment de l'appel. Installé une seule fois, au chargement du
+// module : un intercepteur posé dans un useEffect du composant racine arrivait APRÈS les premières
+// requêtes des pages (les effets des enfants s'exécutent avant ceux du parent), d'où des 401.
+axios.interceptors.request.use(config => {
+  const t = localStorage.getItem('apm_token');
+  if (t && !config.headers.Authorization) config.headers.Authorization = `Bearer ${t}`;
+  return config;
+});
+
 const App = () => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('apm_token'));
   const [user, setUser] = useState<any>(JSON.parse(localStorage.getItem('apm_user') || 'null'));
@@ -211,10 +229,6 @@ const App = () => {
     if (!token) return;
     // Intercepteurs retirés au changement de jeton : sans cela, l'ancien jeton (ajouté
     // en premier, donc appliqué en dernier) écrasait le nouveau après une reconnexion.
-    const req = axios.interceptors.request.use(config => {
-      config.headers.Authorization = `Bearer ${token}`;
-      return config;
-    });
     // Jeton refusé (expiré, ou signé avec une ancienne clé du serveur) : retour à
     // l'écran de connexion au lieu de pages en erreur 403.
     const res = axios.interceptors.response.use(undefined, error => {
@@ -226,7 +240,6 @@ const App = () => {
       return Promise.reject(error);
     });
     return () => {
-      axios.interceptors.request.eject(req);
       axios.interceptors.response.eject(res);
     };
   }, [token]);
@@ -259,6 +272,9 @@ const App = () => {
           <Route path="/usage" element={<UsageAnalytics />} />
           <Route path="/nova" element={<NovaPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/architecture" element={<ArchitecturePage />} />
+          <Route path="/account" element={<AccountPage user={user} />} />
+          <Route path="/audit" element={<AdminAuditPage />} />
           <Route path="/logs" element={<ProxyLogs />} />
           <Route path="/directory" element={<DirectorySettings />} />
           <Route path="/database" element={<OracleSettings />} />

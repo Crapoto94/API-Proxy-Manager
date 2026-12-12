@@ -25,8 +25,15 @@ module.exports = (app, db, authenticateAdmin) => {
      */
     router.get('/', authenticateAdmin, async (req, res) => {
         try {
-            const users = await db.all('SELECT id, username, email, role, is_ad FROM users');
-            res.json(users);
+            const users = await db.all('SELECT id, username, email, role, is_ad, password, totp_enabled, totp_enabled_at, last_login, recovery_codes FROM users');
+            // Jamais de hash ni de secret renvoyé : seulement l'état (double authentification, mot de passe par défaut)
+            const out = await Promise.all(users.map(async ({ password, recovery_codes, ...u }) => ({
+                ...u,
+                totp_enabled: !!u.totp_enabled,
+                recovery_left: u.totp_enabled ? JSON.parse(recovery_codes || '[]').length : null,
+                default_password: !u.is_ad && !!password && (await bcrypt.compare('admin', password).catch(() => false)),
+            })));
+            res.json(out);
         } catch (error) {
             res.status(500).json({ message: error.message });
         }

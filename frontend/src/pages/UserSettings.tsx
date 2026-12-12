@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { 
-  Users, UserPlus, Search, Shield, Mail, Trash2, Edit2, X, CheckCircle2, AlertCircle, Loader2, Key, Database, LayoutDashboard, Globe, MessageSquare, ScrollText, Settings, KeySquare
+  Users, UserPlus, Search, Shield, Mail, Trash2, Edit2, X, CheckCircle2, AlertCircle, Loader2, Key, Database, LayoutDashboard, Globe, MessageSquare, ScrollText, Settings, KeySquare, ShieldCheck, ShieldOff, RotateCcw
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 
@@ -13,6 +13,11 @@ interface User {
   email: string;
   role: string;
   is_ad: number;
+  totp_enabled?: boolean;
+  totp_enabled_at?: string | null;
+  recovery_left?: number | null;
+  last_login?: string | null;
+  default_password?: boolean;
 }
 
 interface Role {
@@ -32,6 +37,8 @@ const AVAILABLE_PERMISSIONS = [
   { route: '/sophos', label: 'Antispam Sophos', icon: Shield },
   { route: '/nova', label: 'API Nova (Oracle)', icon: Database },
   { route: '/calendar', label: 'Calendrier & fermetures', icon: Database },
+  { route: '/architecture', label: 'Architecture & flux', icon: Database },
+  { route: '/audit', label: "Journal d'administration", icon: Database },
   { route: '/database', label: 'Oracle direct (obsolète)', icon: Database },
   { route: '/sql', label: 'SQL Explorer', icon: Search },
   { route: '/users', label: 'Utilisateurs & Rôles', icon: Users },
@@ -121,6 +128,13 @@ const UserSettings: React.FC = () => {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleReset2fa = async (user: User) => {
+        if (!window.confirm(`Réinitialiser la double authentification de « ${user.username} » ?
+À utiliser si la personne a perdu son téléphone : elle se connectera avec son seul mot de passe, puis pourra la réactiver depuis « Mon compte ». Les administrateurs seront prévenus par mail.`)) return;
+        try { await axios.post(`${API_BASE}/users/${user.id}/2fa/reset`); await fetchData(); }
+        catch (err: any) { alert(err.response?.data?.message || 'Erreur'); }
     };
 
     const handleDeleteUser = async (id: number) => {
@@ -274,6 +288,23 @@ const UserSettings: React.FC = () => {
                         </button>
                     </div>
 
+                    {users.length > 0 && (() => {
+                        const admins = users.filter(u => u.role === 'admin');
+                        const with2fa = users.filter(u => u.totp_enabled);
+                        const adminsWithout = admins.filter(u => !u.totp_enabled);
+                        const defaults = users.filter(u => u.default_password);
+                        return (
+                            <div className="px-8 pb-4 space-y-2">
+                                <div className="flex flex-wrap gap-2 text-xs">
+                                    <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded flex items-center gap-1"><ShieldCheck size={13} /> Double authentification : {with2fa.length} / {users.length} comptes</span>
+                                    <span className={`font-bold px-2.5 py-1 rounded border flex items-center gap-1 ${adminsWithout.length ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-800 bg-emerald-50 border-emerald-200'}`}><Shield size={13} /> Administrateurs protégés : {admins.length - adminsWithout.length} / {admins.length}{adminsWithout.length ? ` — sans : ${adminsWithout.map(u => u.username).join(', ')}` : ''}</span>
+                                </div>
+                                {defaults.length > 0 && <div className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded flex items-center gap-2"><AlertCircle size={14} /> Mot de passe par défaut (« admin ») encore utilisé par : {defaults.map(u => u.username).join(', ')}. À changer sans attendre.</div>}
+                                <p className="text-[11px] text-slate-500">La double authentification est facultative : chaque personne l'active elle-même depuis « Mon compte ». Aucun compte n'est bloqué tant qu'il ne l'a pas activée.</p>
+                            </div>
+                        );
+                    })()}
+
                     <div className="flex-1 overflow-x-auto">
                         <table className="w-full">
                             <thead>
@@ -281,13 +312,14 @@ const UserSettings: React.FC = () => {
                                     <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Utilisateur</th>
                                     <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Type</th>
                                     <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Rôle</th>
+                                    <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Double auth.</th>
                                     <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
                                 {loading && users.length === 0 ? (
                                     <tr>
-                                        <td colSpan={4} className="px-8 py-20 text-center">
+                                        <td colSpan={5} className="px-8 py-20 text-center">
                                             <Loader2 className="animate-spin text-blue-600 mx-auto" size={32} />
                                         </td>
                                     </tr>
@@ -326,8 +358,27 @@ const UserSettings: React.FC = () => {
                                                 <Shield size={12} />
                                                 {user.role}
                                             </span>
+                                            {user.default_password && <span className="ml-2 text-[10px] font-black text-rose-700">MOT DE PASSE PAR DÉFAUT</span>}
+                                        </td>
+                                        <td className="px-8 py-6">
+                                            {user.totp_enabled ? (
+                                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700" title={`Activée le ${user.totp_enabled_at ? new Date(String(user.totp_enabled_at).replace(' ', 'T') + 'Z').toLocaleDateString('fr-FR') : '?'} · ${user.recovery_left} code(s) de secours`}>
+                                                    <ShieldCheck size={12} /> Activée
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-500">
+                                                    <ShieldOff size={12} /> Non activée
+                                                </span>
+                                            )}
+                                            {user.last_login && <span className="block text-[10px] text-slate-400 mt-1">connexion {new Date(String(user.last_login).replace(' ', 'T') + 'Z').toLocaleDateString('fr-FR')}</span>}
                                         </td>
                                         <td className="px-8 py-6 text-right space-x-2">
+                                            {user.totp_enabled && (
+                                                <button onClick={() => handleReset2fa(user)} title="Réinitialiser la double authentification (téléphone perdu)"
+                                                    className="p-2 text-slate-400 hover:text-amber-600 hover:bg-white rounded-xl transition-all border border-transparent hover:border-amber-100">
+                                                    <RotateCcw size={18} />
+                                                </button>
+                                            )}
                                             <button 
                                                 onClick={() => handleOpenUserModal(user)}
                                                 className="p-2 text-slate-400 hover:text-blue-600 hover:bg-white rounded-xl transition-all border border-transparent hover:border-blue-100"
