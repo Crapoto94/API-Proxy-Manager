@@ -6,7 +6,13 @@ const normalizeUrl = (url: string) => {
   return normalized.replace(/\/+$/, '');
 };
 
+const isLocalPage = typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
 const getInitialApiUrl = () => {
+  // Console servie par son nginx (prod) : l'API est relayée sur la même adresse (/api).
+  // Pas de second nom de domaine ni de second certificat à accepter (navigateurs mobiles).
+  if (!isLocalPage) return window.location.origin;
+
   const savedUrl = localStorage.getItem('apm_api_url');
   if (savedUrl) return normalizeUrl(savedUrl);
   

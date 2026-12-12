@@ -39,7 +39,8 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
             }
             onLogin(res.data.token, res.data.user);
         } catch (err: any) {
-            setError(err.response?.data?.message || (mfa ? 'Code incorrect' : 'Identifiants invalides'));
+            setError(err.response?.data?.message
+                || (!err.response ? `Serveur APM injoignable (${API_BASE_URL}) : vérifiez le réseau ou acceptez son certificat` : (mfa ? 'Code incorrect' : 'Identifiants invalides')));
             if (mfa && [401, 429].includes(err.response?.status) && /expirée|essais|reconnectez/i.test(err.response?.data?.message || '')) setMfa(null);
         } finally {
             setIsLoading(false);
