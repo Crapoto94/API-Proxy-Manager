@@ -16,6 +16,7 @@
  */
 const { PERMISSIONS, permissionForLoggedEndpoint, isControlEndpoint } = require('../permissions');
 const { normalizeEndpoint } = require('../log_maintenance');
+const { notifyKeyChange } = require('../key_alerts');
 
 const TZ = 'Europe/Paris';
 const PERM_BY_ID = Object.fromEntries(PERMISSIONS.map(p => [p.id, p]));
@@ -93,6 +94,15 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
             LEFT JOIN ai_model_status s ON s.model_id = m.id WHERE m.is_active = 1`).catch(() => []);
 
         const st = (on) => on ? 'online' : 'offline';
+        const cal = await db.get('SELECT last_sync, last_sync_status, (SELECT COUNT(*) FROM calendar_holidays) h FROM calendar_settings WHERE id = 1').catch(() => null);
+        const calendar = { name: 'Calendrier', type: 'Fériés, vacances, fermetures', status: cal?.h ? (String(cal.last_sync_status || '').includes('échec') ? 'degraded' : 'online') : 'offline', detail: cal?.last_sync_status || 'jamais synchronisé' };
+        // API Nova : santé des API (mise en cache 60 s par routes/nova.js)
+        let nova = { name: 'API Nova', type: 'Bases Oracle (proxy)', status: 'offline', detail: 'non configuré' };
+        try {
+            const ns = app.locals.novaStatus ? await app.locals.novaStatus() : [];
+            const up = ns.filter(n => n.up).length;
+            if (ns.length) nova = { ...nova, status: up === ns.length ? 'online' : up ? 'degraded' : 'error', detail: `${up}/${ns.length} API en ligne` + (ns.some(n => !n.admin?.ok) ? ' · admin non connecté' : '') };
+        } catch { /* indisponible */ }
         const oracleOn = oracle.filter(o => o.is_enabled);
         const aiOk = models.filter(m => m.status === 'ok').length;
         return [
@@ -100,9 +110,10 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
             { name: 'Azure AD', type: 'Annuaire cloud', status: st(azure?.is_enabled), detail: azure?.client_id ? 'application configurée' : 'non configuré' },
             { name: 'SMTP Mail', type: 'Notification', status: st(mail?.global_enable), detail: mail?.use_api ? 'via API' : (mail?.smtp_host || 'non configuré') },
             { name: 'Frizbi SMS', type: 'Notification', status: st(frizbi?.is_enabled), detail: frizbi?.api_url || 'non configuré' },
-            { name: 'Oracle', type: 'Base de données', status: st(oracleOn.length), detail: oracle.map(o => `${o.type} ${o.is_enabled ? '✓' : '✗'}`).join(' · ') || 'non configuré' },
+            nova,
+            calendar,
+            { name: 'Oracle (direct)', type: 'Obsolète : remplacé par API Nova', status: st(oracleOn.length), detail: oracle.map(o => `${o.type} ${o.is_enabled ? '✓' : '✗'}`).join(' · ') || 'non configuré' },
             { name: 'Office 365', type: 'Messagerie / agenda', status: st(o365?.is_enabled), detail: o365?.mailbox || 'non configuré' },
-            { name: 'GLPI', type: 'Assistance', status: st(glpi?.is_enabled), detail: glpi?.url || 'non configuré' },
             { name: 'Sophos Central', type: 'Antispam / XDR', status: st(sophosS?.is_enabled), detail: sophosS?.client_id ? 'identifiant API configuré' : 'non configuré' },
             {
                 name: 'Intelligence Artificielle', type: 'IA (LLM / STT)',
@@ -333,5 +344,6 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
         console.log(`[USAGE] Permissions de « ${appRow.name} » : ${appRow.authorized_routes} → ${JSON.stringify(clean)} (par ${req.user?.username})`);
         cache.clear();
         res.json({ id: appRow.id, authorized_routes: clean, previous: parseRoutes(appRow.authorized_routes) });
+        notifyKeyChange(app, db, { action: 'Droits de clé API modifiés (analyse des usages)', keyName: appRow.name, req, before: appRow.authorized_routes, after: clean });
     });
 };

@@ -1,3 +1,4 @@
+const { notifyKeyChange } = require('../key_alerts');
 const express = require('express');
 const axios = require('axios');
 const crypto = require('crypto');
@@ -1752,6 +1753,11 @@ ${texte}` : String(prompt);
     });
 
     // --- Admin APIs for External Apps ---
+    // Catalogue des permissions (service, libellé, lecture/écriture) pour les écrans.
+    adminRouter.get('/permissions', authenticateAdmin, (req, res) => {
+        res.json(require('../permissions').PERMISSIONS);
+    });
+
     adminRouter.get('/apps', authenticateAdmin, async (req, res) => {
         const apps = await db.all('SELECT * FROM external_apps');
         res.json(apps);
@@ -1764,6 +1770,7 @@ ${texte}` : String(prompt);
         try {
             await db.run('INSERT INTO external_apps (name, api_key, authorized_routes) VALUES (?, ?, ?)', [name, apiKey, routesJson]);
             res.status(201).json({ name, api_key: apiKey });
+            notifyKeyChange(app, db, { action: 'Nouvelle clé API', keyName: name, req, before: [], after: routesJson });
         } catch (e) {
             res.status(400).json({ error: e.message });
         }
@@ -1773,8 +1780,14 @@ ${texte}` : String(prompt);
         const { name, authorized_routes } = req.body;
         const routesJson = JSON.stringify(authorized_routes || ["*"]);
         try {
+            const prev = await db.get('SELECT name, authorized_routes FROM external_apps WHERE id = ?', [req.params.id]);
+            if (!prev) return res.status(404).json({ error: 'App not found' });
             await db.run('UPDATE external_apps SET name = ?, authorized_routes = ? WHERE id = ?', [name, routesJson, req.params.id]);
             res.json({ success: true });
+            if (prev.name !== name || prev.authorized_routes !== routesJson) {
+                notifyKeyChange(app, db, { action: 'Clé API modifiée', keyName: name, req, before: prev.authorized_routes, after: routesJson,
+                    details: prev.name !== name ? [`Renommée : « ${prev.name} » → « ${name} »`] : [] });
+            }
         } catch (e) {
             res.status(500).json({ error: e.message });
         }
@@ -1782,20 +1795,49 @@ ${texte}` : String(prompt);
 
     adminRouter.put('/apps/:id/toggle', authenticateAdmin, async (req, res) => {
         try {
-            const current = await db.get('SELECT is_active FROM external_apps WHERE id = ?', [req.params.id]);
+            const current = await db.get('SELECT is_active, name FROM external_apps WHERE id = ?', [req.params.id]);
             if (!current) return res.status(404).json({ error: 'App not found' });
             
             const newState = current.is_active === 1 ? 0 : 1;
             await db.run('UPDATE external_apps SET is_active = ? WHERE id = ?', [newState, req.params.id]);
             res.json({ id: req.params.id, is_active: newState });
+            notifyKeyChange(app, db, { action: newState ? 'Clé API réactivée' : 'Clé API désactivée', keyName: current.name, req, sensitive: !!newState });
         } catch (e) {
             res.status(500).json({ error: e.message });
         }
     });
 
+    // Ce qu'emporterait la suppression d'une clé : journaux et sous-clés API Nova
+    adminRouter.get('/apps/:id/delete-preview', authenticateAdmin, async (req, res) => {
+        const id = req.params.id;
+        const [logs, daily, nova] = await Promise.all([
+            db.get('SELECT COUNT(*) n, MIN(timestamp) first, MAX(timestamp) last FROM proxy_logs WHERE app_id = ?', [id]),
+            db.get('SELECT COUNT(*) n, COALESCE(SUM(total), 0) calls FROM proxy_logs_daily WHERE app_id = ?', [id]),
+            db.all("SELECT nova_api, environnement FROM nova_keys WHERE app_id = ? AND status <> 'revoked'", [id]).catch(() => []),
+        ]);
+        res.json({ logs: logs.n, first: logs.first, last: logs.last, daily_rows: daily.n, daily_calls: daily.calls, nova_keys: nova });
+    });
+
+    // Suppression d'une clé. ?purge_logs=1 : supprime aussi ses journaux (détaillés et agrégés) ; sinon ils restent consultables.
+    // Les sous-clés API Nova de la clé sont toujours révoquées (sans clé APM, elles ne servent plus à rien).
     adminRouter.delete('/apps/:id', authenticateAdmin, async (req, res) => {
-        await db.run('DELETE FROM external_apps WHERE id = ?', [req.params.id]);
-        res.json({ message: 'App deleted' });
+        const prev = await db.get('SELECT id, name, authorized_routes FROM external_apps WHERE id = ?', [req.params.id]);
+        if (!prev) return res.status(404).json({ error: 'App not found' });
+        const purge = ['1', 'true', 'yes'].includes(String(req.query.purge_logs || '').toLowerCase());
+        let nova = { revoked: 0, total: 0, errors: [] };
+        if (app.locals.novaRevokeForApp) nova = await app.locals.novaRevokeForApp(prev.id).catch(e => ({ revoked: 0, total: 0, errors: [e.message] }));
+        let purged = 0;
+        if (purge) {
+            purged = (await db.run('DELETE FROM proxy_logs WHERE app_id = ?', [prev.id])).changes;
+            purged += (await db.run('DELETE FROM proxy_logs_daily WHERE app_id = ?', [prev.id])).changes;
+        }
+        await db.run('DELETE FROM external_apps WHERE id = ?', [prev.id]);
+        res.json({ message: 'App deleted', logs_purged: purged, nova });
+        notifyKeyChange(app, db, { action: 'Clé API supprimée', keyName: prev.name, req, details: [
+            'La clé ne permet plus aucun appel.',
+            purge ? `Journaux supprimés : ${purged} ligne(s).` : 'Journaux conservés.',
+            ...(nova.total ? [`Sous-clés API Nova révoquées : ${nova.revoked}/${nova.total}${nova.errors.length ? ' (échecs : ' + nova.errors.join(' ; ') + ')' : ''}`] : []),
+        ] });
     });
 
     adminRouter.get('/apps/:id/logs', authenticateAdmin, async (req, res) => {
@@ -1896,4 +1938,9 @@ ${texte}` : String(prompt);
 
     app.use('/api/v1', proxyRouter);
     app.use('/api/admin/external', adminRouter);
+
+    // Exposés pour les modules qui ajoutent des routes externes /api/v1 (ex. routes/nova.js,
+    // routes/calendar.js) en bénéficiant du contrôle de clé et du journal des appels.
+    app.locals.proxyRouter = proxyRouter;
+    app.locals.verifyApiKey = verifyApiKey;
 };

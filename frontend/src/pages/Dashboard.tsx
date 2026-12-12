@@ -12,8 +12,8 @@ const API_BASE = `${API_BASE_URL}/api`;
 
 const SERVICE_ICONS: Record<string, React.ElementType> = {
     'Active Directory': ShieldCheck, 'Azure AD': Globe, 'SMTP Mail': Mail, 'Frizbi SMS': Smartphone,
-    'Oracle': Database, 'Office 365': CalendarDays, 'GLPI': LifeBuoy, 'Sophos Central': ShieldAlert,
-    'Intelligence Artificielle': Bot,
+    'Oracle': Database, 'Oracle (direct)': Database, 'API Nova': Database, 'Office 365': CalendarDays, 'GLPI': LifeBuoy, 'Sophos Central': ShieldAlert,
+    'Intelligence Artificielle': Bot, 'Calendrier': CalendarDays,
 };
 
 const STATUS: Record<string, { label: string; cls: string; dot: string }> = {

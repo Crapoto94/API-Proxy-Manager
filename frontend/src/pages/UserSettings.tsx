@@ -30,10 +30,12 @@ const AVAILABLE_PERMISSIONS = [
   { route: '/directory', label: 'Annuaire AD', icon: Shield },
   { route: '/o365', label: 'Messagerie O365', icon: Mail },
   { route: '/sophos', label: 'Antispam Sophos', icon: Shield },
-  { route: '/database', label: 'Oracle & Sync', icon: Database },
+  { route: '/nova', label: 'API Nova (Oracle)', icon: Database },
+  { route: '/calendar', label: 'Calendrier & fermetures', icon: Database },
+  { route: '/database', label: 'Oracle direct (obsolète)', icon: Database },
   { route: '/sql', label: 'SQL Explorer', icon: Search },
   { route: '/users', label: 'Utilisateurs & Rôles', icon: Users },
-  { route: '/apps', label: 'Applications', icon: Globe },
+  { route: '/apps', label: 'Clés API', icon: Globe },
   { route: '/security', label: 'Sécurité & Proxies', icon: KeySquare },
   { route: '/api-docs', label: 'Documentation API', icon: Database }
 ];

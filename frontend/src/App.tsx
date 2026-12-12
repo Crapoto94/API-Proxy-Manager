@@ -18,7 +18,8 @@ import {
   Menu,
   Bot,
   ShieldAlert,
-  BarChart3
+  BarChart3,
+  CalendarDays
 } from 'lucide-react';
 import { API_BASE_URL, setApiBaseUrl } from './config';
 
@@ -69,16 +70,17 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           {hasPermission('/') && <SidebarLink to="/" icon={LayoutDashboard}>Dashboard</SidebarLink>}
           {hasPermission('/mail-settings') && <SidebarLink to="/mail-settings" icon={Settings}>Mails SMTP</SidebarLink>}
           {hasPermission('/frizbi-settings') && <SidebarLink to="/frizbi-settings" icon={MessageSquare}>SMS Frizbi</SidebarLink>}
+          {hasPermission('/calendar') && <SidebarLink to="/calendar" icon={CalendarDays}>Calendrier & fermetures</SidebarLink>}
           {hasPermission('/usage') && <SidebarLink to="/usage" icon={BarChart3}>Analyse des usages</SidebarLink>}
           {hasPermission('/logs') && <SidebarLink to="/logs" icon={ScrollText}>Logs Proxy</SidebarLink>}
           {hasPermission('/directory') && <SidebarLink to="/directory" icon={ShieldCheck}>Annuaire AD</SidebarLink>}
           {hasPermission('/o365') && <SidebarLink to="/o365" icon={Mail}>Messagerie O365</SidebarLink>}
           {hasPermission('/sophos') && <SidebarLink to="/sophos" icon={ShieldAlert}>Antispam Sophos</SidebarLink>}
           {hasPermission('/ai-settings') && <SidebarLink to="/ai-settings" icon={Bot}>Intelligence Artificielle</SidebarLink>}
-          {hasPermission('/database') && <SidebarLink to="/database" icon={Database}>Oracle & Sync</SidebarLink>}
+          {(hasPermission('/nova') || hasPermission('/database')) && <SidebarLink to="/nova" icon={Database}>API Nova (Oracle)</SidebarLink>}
           {hasPermission('/sql') && <SidebarLink to="/sql" icon={Search}>SQL Explorer</SidebarLink>}
           {hasPermission('/users') && <SidebarLink to="/users" icon={Users}>Utilisateurs</SidebarLink>}
-          {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Applications</SidebarLink>}
+          {hasPermission('/apps') && <SidebarLink to="/apps" icon={Globe}>Clés API</SidebarLink>}
           {hasPermission('/security') && <SidebarLink to="/security" icon={ShieldCheck}>Sécurité & Proxies</SidebarLink>}
           {hasPermission('/api-docs') && <SidebarLink to="/api-docs" icon={Database}>Documentation API</SidebarLink>}
         </nav>
@@ -184,6 +186,8 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
 
 import Dashboard from './pages/Dashboard';
 import UsageAnalytics from './pages/UsageAnalytics';
+import NovaPage from './pages/NovaPage';
+import CalendarPage from './pages/CalendarPage';
 import MailSettings from './pages/MailSettings';
 import FrizbiSettings from './pages/FrizbiSettings';
 import AdminSQL from './pages/AdminSQL';
@@ -253,6 +257,8 @@ const App = () => {
           <Route path="/mail-settings" element={<MailSettings />} />
           <Route path="/frizbi-settings" element={<FrizbiSettings />} />
           <Route path="/usage" element={<UsageAnalytics />} />
+          <Route path="/nova" element={<NovaPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/logs" element={<ProxyLogs />} />
           <Route path="/directory" element={<DirectorySettings />} />
           <Route path="/database" element={<OracleSettings />} />

@@ -7,28 +7,33 @@
  */
 const sophos = require('./routes/sophos');
 
+// access : 'read' (consultation, aucune modification) ou 'write' (envoi, modification,
+// suppression). Les écrans proposent la lecture par défaut et l'écriture en option.
 const PERMISSIONS = [
-    { id: 'sms_send', label: 'Envoi SMS (Frizbi)', service: 'Frizbi SMS' },
-    { id: 'mail_send', label: 'Envoi Mail (SMTP)', service: 'SMTP Mail' },
-    { id: 'ad_search', label: 'Recherche AD', service: 'Active Directory' },
-    { id: 'ad_read', label: 'Fiche utilisateur AD', service: 'Active Directory' },
-    { id: 'ad_auth', label: 'Authentification AD', service: 'Active Directory' },
-    { id: 'azure_search', label: 'Recherche Azure AD', service: 'Azure AD' },
-    { id: 'azure_read', label: 'Fiche utilisateur Azure AD', service: 'Azure AD' },
-    { id: 'oracle_query', label: 'Requêtes Oracle', service: 'Oracle' },
-    { id: 'oracle_sync', label: 'Synchro Oracle', service: 'Oracle' },
-    { id: 'o365_read', label: 'Lecture O365', service: 'Office 365' },
-    { id: 'o365_manage', label: 'Gestion des messages O365', service: 'Office 365' },
-    { id: 'o365_harvest', label: 'Moissonnage O365', service: 'Office 365' },
-    { id: 'o365_calendar', label: 'Agenda O365 (événements)', service: 'Office 365' },
-    { id: 'glpi_read', label: 'Stats GLPI', service: 'GLPI' },
-    { id: 'sophos_read', label: 'Sophos : consultation', service: 'Sophos Central' },
-    { id: 'sophos_quarantine', label: 'Sophos : libérer / supprimer / clawback', service: 'Sophos Central' },
-    { id: 'sophos_admin', label: 'Sophos : boîtes et S/MIME (écriture)', service: 'Sophos Central' },
-    { id: 'sophos_xdr', label: 'Sophos : requêtes XDR', service: 'Sophos Central' },
-    { id: 'ai_read', label: 'Liste modèles IA', service: 'Intelligence Artificielle' },
-    { id: 'ai_query', label: 'Interrogation IA', service: 'Intelligence Artificielle' },
-    { id: 'ai_transcribe', label: 'Transcription audio IA', service: 'Intelligence Artificielle' },
+    { id: 'sms_read', label: 'Suivi des SMS (statuts, réponses, documents)', service: 'Frizbi SMS', access: 'read' },
+    { id: 'sms_send', label: 'Envoi et suppression de SMS', service: 'Frizbi SMS', access: 'write' },
+    { id: 'mail_send', label: 'Envoi de mails', service: 'SMTP Mail', access: 'write' },
+    { id: 'ad_search', label: "Recherche dans l'annuaire", service: 'Active Directory', access: 'read' },
+    { id: 'ad_read', label: 'Fiche utilisateur', service: 'Active Directory', access: 'read' },
+    { id: 'ad_auth', label: 'Vérification identifiant / mot de passe', service: 'Active Directory', access: 'read' },
+    { id: 'azure_search', label: 'Recherche Azure AD', service: 'Azure AD', access: 'read' },
+    { id: 'azure_read', label: 'Fiche utilisateur Azure AD', service: 'Azure AD', access: 'read' },
+    { id: 'oracle_query', label: 'Requêtes SELECT (accès direct, obsolète)', service: 'Oracle (direct)', access: 'read' },
+    { id: 'oracle_sync', label: 'Synchronisation (accès direct, obsolète)', service: 'Oracle (direct)', access: 'write' },
+    { id: 'o365_read', label: 'Lecture des messages', service: 'Office 365', access: 'read' },
+    { id: 'o365_manage', label: 'Modification / suppression de messages', service: 'Office 365', access: 'write' },
+    { id: 'o365_harvest', label: 'Moissonnage de la boîte', service: 'Office 365', access: 'write' },
+    { id: 'o365_calendar', label: "Lecture de l'agenda", service: 'Office 365', access: 'read' },
+    { id: 'o365_calendar_write', label: "Création / suppression d'événements", service: 'Office 365', access: 'write' },
+    { id: 'sophos_read', label: 'Consultation (quarantaine, délivrance)', service: 'Sophos Central', access: 'read' },
+    { id: 'sophos_xdr', label: 'Requêtes XDR (historique des messages)', service: 'Sophos Central', access: 'read' },
+    { id: 'sophos_quarantine', label: 'Libérer / supprimer / clawback', service: 'Sophos Central', access: 'write' },
+    { id: 'sophos_admin', label: 'Boîtes et S/MIME', service: 'Sophos Central', access: 'write' },
+    { id: 'ai_read', label: 'Liste des modèles', service: 'Intelligence Artificielle', access: 'read' },
+    { id: 'ai_query', label: 'Interrogation (texte, documents)', service: 'Intelligence Artificielle', access: 'read' },
+    { id: 'ai_transcribe', label: 'Transcription audio', service: 'Intelligence Artificielle', access: 'read' },
+    { id: 'nova_access', label: 'Relais vers API Nova (droits fins portés par les sous-clés)', service: 'API Nova', access: 'read' },
+    { id: 'calendar_read', label: 'Fériés, vacances, ouverture de la mairie', service: 'Calendrier', access: 'read' },
 ];
 
 /**
@@ -36,7 +41,8 @@ const PERMISSIONS = [
  * (ex. « /ad/authenticate ») ; null = route sans permission particulière.
  */
 function permissionForRequest(method, path) {
-    if (path.startsWith('/sms/')) return 'sms_send';
+    // SMS : consultation (GET, et POST /sms/status qui ne fait que lire) / envoi et suppression
+    if (path.startsWith('/sms/')) return (method === 'GET' || path.startsWith('/sms/status')) ? 'sms_read' : 'sms_send';
     if (path.startsWith('/mail/')) return 'mail_send';
     if (path.startsWith('/ad/search')) return 'ad_search';
     if (path.startsWith('/ad/user')) return 'ad_read';
@@ -48,12 +54,14 @@ function permissionForRequest(method, path) {
     if (path.startsWith('/o365/messages')) return method === 'GET' ? 'o365_read' : 'o365_manage';
     if (path.startsWith('/o365/synced-messages')) return 'o365_read';
     if (path.startsWith('/o365/harvest')) return 'o365_harvest';
-    if (path.startsWith('/o365/calendar')) return 'o365_calendar';
-    if (path.startsWith('/glpi/')) return 'glpi_read';
+    if (path.startsWith('/o365/calendar')) return method === 'GET' ? 'o365_calendar' : 'o365_calendar_write';
+    if (path.startsWith('/glpi/')) return 'glpi_read'; // retirée du catalogue (inutilisée) : accès total « * » seulement
     if (path.startsWith('/ai/query')) return 'ai_query';
     if (path.startsWith('/ai/transcribe')) return 'ai_transcribe';
     if (path.startsWith('/ai/models')) return 'ai_read';
     if (path.startsWith('/sophos/')) return sophos.sophosPermission(method, path);
+    if (path.startsWith('/nova/')) return 'nova_access';
+    if (path.startsWith('/calendar/')) return 'calendar_read';
     return null;
 }
 
@@ -74,4 +82,26 @@ function isControlEndpoint(endpoint) {
     return path.startsWith('/ai/models') || path.startsWith('/ai/query-progress');
 }
 
-module.exports = { PERMISSIONS, permissionForRequest, permissionForLoggedEndpoint, isControlEndpoint };
+/**
+ * Migration unique (déc. 2026) : sms_send et o365_calendar couvraient lecture ET écriture.
+ * Ils sont scindés (sms_read / sms_send, o365_calendar / o365_calendar_write) ; pour ne
+ * rien casser, les clés qui avaient l'ancienne permission reçoivent les deux.
+ */
+async function migratePermissions(db) {
+    await db.exec('CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    const flag = 'migration:permissions_rw_v1';
+    if (await db.get('SELECT 1 FROM app_secrets WHERE name = ?', [flag])) return;
+    const apps = await db.all('SELECT id, authorized_routes FROM external_apps');
+    for (const a of apps) {
+        let r; try { r = JSON.parse(a.authorized_routes || '["*"]'); } catch { continue; }
+        if (!Array.isArray(r) || r.includes('*')) continue;
+        const set = new Set(r);
+        if (set.has('sms_send')) set.add('sms_read');
+        if (set.has('o365_calendar')) set.add('o365_calendar_write');
+        if (set.size !== r.length) await db.run('UPDATE external_apps SET authorized_routes = ? WHERE id = ?', [JSON.stringify([...set]), a.id]);
+    }
+    await db.run('INSERT INTO app_secrets (name, value) VALUES (?, ?)', [flag, new Date().toISOString()]);
+    console.log('[PERMISSIONS] Migration lecture/écriture appliquée');
+}
+
+module.exports = { PERMISSIONS, permissionForRequest, permissionForLoggedEndpoint, isControlEndpoint, migratePermissions };
