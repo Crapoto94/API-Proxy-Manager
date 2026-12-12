@@ -1,0 +1,863 @@
+{
+  "current": "2.1.0",
+  "generated_at": "2026-12-12T12:39:22.481Z",
+  "releases": [
+    {
+      "version": "2.1.0",
+      "date": "2026-12-12T12:39:22.479Z",
+      "commit": null,
+      "title": "Version et historique des pushs",
+      "summary": [
+        "Numéro de version affiché dans la console et sur chaque backend",
+        "Page « Historique des versions » : une synthèse par push sur le dépôt, avec ses commits",
+        "Backends actifs (principal et secours) affichés en bas du menu, avec celui qu'utilise la console"
+      ],
+      "commits": [
+        {
+          "hash": "e26ed75",
+          "date": "2026-12-12T13:39:17+01:00",
+          "subject": "feat: numéro de version et historique des pushs (synthèse par push), backends actifs dans le menu"
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "date": "2026-12-12T13:34:26+01:00",
+      "commit": "6e17b8f",
+      "title": "Haute disponibilité",
+      "summary": [
+        "Deux backends synchronisés en quasi temps réel : si le principal tombe, la console bascule sur le secours",
+        "Base découpée en deux : données opérationnelles et journaux",
+        "Alertes de panne et de rétablissement, onglet « Haute disponibilité » dans Sécurité",
+        "Pages Logs Proxy, SQL, O365, Sophos, Annuaire, Sécurité, IA, Oracle, Mails, Frizbi refaites",
+        "Architecture : appels de contrôle IA exclus et appels attribués au fournisseur réel"
+      ],
+      "commits": [
+        {
+          "hash": "6e17b8f",
+          "date": "2026-12-12T13:34:23+01:00",
+          "subject": "feat: haute disponibilité (2 backends synchronisés, base journaux séparée), pages refaites"
+        }
+      ]
+    },
+    {
+      "version": "1.25.0",
+      "date": "2026-12-12T12:58:47+01:00",
+      "commit": "dcf520d",
+      "title": "Fiche clé et demandes de clés",
+      "summary": [
+        "Fiche imprimable par clé d'API",
+        "Demandes de clés en libre-service, validées par un administrateur",
+        "Tableau de bord adapté au smartphone"
+      ],
+      "commits": [
+        {
+          "hash": "dcf520d",
+          "date": "2026-12-12T12:58:45+01:00",
+          "subject": "feat: fiche imprimable par clé, demandes de clés en libre-service, tableau de bord mobile"
+        }
+      ]
+    },
+    {
+      "version": "1.24.0",
+      "date": "2026-12-12T12:50:51+01:00",
+      "commit": "9335f03",
+      "title": "Anomalies et rapport mensuel",
+      "summary": [
+        "Alertes automatiques : taux d'erreur, pic d'appels, limites atteintes, clés invalides, silence",
+        "Rapport d'usage envoyé le 1er de chaque mois"
+      ],
+      "commits": [
+        {
+          "hash": "9335f03",
+          "date": "2026-12-12T12:50:48+01:00",
+          "subject": "feat: alertes d'anomalies et rapport mensuel"
+        }
+      ]
+    },
+    {
+      "version": "1.23.0",
+      "date": "2026-12-12T12:43:21+01:00",
+      "commit": "f15181d",
+      "title": "Page Utilisateurs refaite",
+      "summary": [
+        "Gestion des comptes et des rôles lisible sur ordinateur et smartphone",
+        "Désactivation d'un compte sans le supprimer"
+      ],
+      "commits": [
+        {
+          "hash": "f15181d",
+          "date": "2026-12-12T12:43:19+01:00",
+          "subject": "feat: page Utilisateurs refaite (ordinateur et smartphone), désactivation des comptes"
+        }
+      ]
+    },
+    {
+      "version": "1.22.0",
+      "date": "2026-12-12T12:38:02+01:00",
+      "commit": "d608ed0",
+      "title": "Clés sécurisées et sauvegardes",
+      "summary": [
+        "Clés d'API stockées hachées, avec propriétaire, limites et rotation",
+        "Droits fins sur les API Nova",
+        "Sauvegarde quotidienne de la base",
+        "Désactivation automatique des clés inutilisées 30 jours, protection de la connexion AD"
+      ],
+      "commits": [
+        {
+          "hash": "d608ed0",
+          "date": "2026-12-12T12:38:00+01:00",
+          "subject": "feat: clés hachées et restreintes, droits fins Nova, sauvegardes, protection AD"
+        }
+      ]
+    },
+    {
+      "version": "1.21.0",
+      "date": "2026-12-12T12:25:39+01:00",
+      "commit": "e224703",
+      "title": "Version smartphone",
+      "summary": [
+        "Console utilisable sur smartphone (menu, pages, tableaux)"
+      ],
+      "commits": [
+        {
+          "hash": "e224703",
+          "date": "2026-12-12T12:25:36+01:00",
+          "subject": "feat(console): version smartphone"
+        }
+      ]
+    },
+    {
+      "version": "1.20.1",
+      "date": "2026-12-12T12:18:39+01:00",
+      "commit": "0570280",
+      "title": "Console sur téléphone",
+      "summary": [
+        "L'API passe par la même adresse que la console : la connexion fonctionne depuis un téléphone"
+      ],
+      "commits": [
+        {
+          "hash": "0570280",
+          "date": "2026-12-12T12:18:36+01:00",
+          "subject": "fix(console): API relayée sur la même adresse que la console (/api via nginx)"
+        }
+      ]
+    },
+    {
+      "version": "1.20.0",
+      "date": "2026-12-12T11:42:28+01:00",
+      "commit": "ab7c8be",
+      "title": "Double authentification et traçabilité",
+      "summary": [
+        "Double authentification facultative",
+        "Journal d'administration des actions",
+        "Page Architecture & flux"
+      ],
+      "commits": [
+        {
+          "hash": "ab7c8be",
+          "date": "2026-12-12T11:42:25+01:00",
+          "subject": "feat: double authentification facultative, journal d'administration, page Architecture & flux"
+        }
+      ]
+    },
+    {
+      "version": "1.19.1",
+      "date": "2026-12-12T11:25:31+01:00",
+      "commit": "7f4d51c",
+      "title": "Client de test",
+      "summary": [
+        "Client de test : budgets de l'exercice en cours"
+      ],
+      "commits": [
+        {
+          "hash": "7f4d51c",
+          "date": "2026-12-12T11:25:28+01:00",
+          "subject": "test-client : budgets de l'exercice en cours"
+        }
+      ]
+    },
+    {
+      "version": "1.19.0",
+      "date": "2026-12-12T11:22:20+01:00",
+      "commit": "170448b",
+      "title": "API Nova, calendrier, clés",
+      "summary": [
+        "Relais vers les API Nova (Oracle) par l'APM",
+        "Calendrier de la mairie : jours fériés, vacances, fermetures",
+        "Page Clés API refaite et alertes mail sur les clés"
+      ],
+      "commits": [
+        {
+          "hash": "170448b",
+          "date": "2026-12-12T11:22:14+01:00",
+          "subject": "feat: API Nova via l'APM, calendrier de la mairie, page Clés API, alertes mail sur les clés"
+        }
+      ]
+    },
+    {
+      "version": "1.18.2",
+      "date": "2026-12-12T10:57:24+01:00",
+      "commit": "9ec31d7",
+      "title": "Déconnexion et comptage IA",
+      "summary": [
+        "Déconnexion automatique quand la session est refusée",
+        "Appels IA de contrôle comptés à part"
+      ],
+      "commits": [
+        {
+          "hash": "9ec31d7",
+          "date": "2026-12-12T10:57:21+01:00",
+          "subject": "fix: déconnexion automatique sur jeton refusé ; appels IA de contrôle comptés à part"
+        }
+      ]
+    },
+    {
+      "version": "1.18.1",
+      "date": "2026-12-12T10:51:55+01:00",
+      "commit": "986f7b7",
+      "title": "Sécurité de la connexion",
+      "summary": [
+        "Clé de signature des sessions générée et non plus écrite dans le code",
+        "Le compte admin n'est plus réinitialisé au démarrage"
+      ],
+      "commits": [
+        {
+          "hash": "986f7b7",
+          "date": "2026-12-12T10:51:53+01:00",
+          "subject": "fix(securite): clé JWT non codée en dur et compte admin plus réinitialisé ; détail par appli de l'usage par service"
+        }
+      ]
+    },
+    {
+      "version": "1.18.0",
+      "date": "2026-12-12T10:43:38+01:00",
+      "commit": "294f143",
+      "title": "Analyse des usages",
+      "summary": [
+        "Usage détaillé par clé d'API et par service",
+        "Tableau de bord refait",
+        "Base indexée et journaux compactés (plus rapide)"
+      ],
+      "commits": [
+        {
+          "hash": "294f143",
+          "date": "2026-12-12T10:43:35+01:00",
+          "subject": "feat: analyse des usages par clé d'API, tableau de bord refait, base indexée et journaux compactés"
+        }
+      ]
+    },
+    {
+      "version": "1.17.0",
+      "date": "2026-12-12T10:15:28+01:00",
+      "commit": "7f3cc3e",
+      "title": "Sophos Central",
+      "summary": [
+        "Accès à l'antispam Sophos (quarantaine, délivrance) et aux requêtes XDR"
+      ],
+      "commits": [
+        {
+          "hash": "7f3cc3e",
+          "date": "2026-12-08T15:24:31+01:00",
+          "subject": "feat(sophos): accès Sophos Central Email (antispam) et XDR Query"
+        }
+      ]
+    },
+    {
+      "version": "1.16.0",
+      "date": "2026-11-17T00:33:28+01:00",
+      "commit": "6177df1",
+      "title": "Lecture de l'agenda",
+      "summary": [
+        "Liste des événements d'une période"
+      ],
+      "commits": [
+        {
+          "hash": "6177df1",
+          "date": "2026-11-17T00:33:25+01:00",
+          "subject": "Agenda Office 365 : liste des événements d'une période (GET /o365/calendar/events)"
+        }
+      ]
+    },
+    {
+      "version": "1.15.1",
+      "date": "2026-11-17T00:05:06+01:00",
+      "commit": "938cc5b",
+      "title": "Agenda via Azure AD",
+      "summary": [
+        "Les routes d'agenda passent par l'application Azure AD, comme dans AppDSI"
+      ],
+      "commits": [
+        {
+          "hash": "938cc5b",
+          "date": "2026-11-17T00:05:03+01:00",
+          "subject": "fix(o365): les routes d'agenda utilisent l'application Azure AD (comme les rencontres d'AppDSI)"
+        }
+      ]
+    },
+    {
+      "version": "1.15.0",
+      "date": "2026-11-16T23:53:21+01:00",
+      "commit": "793719b",
+      "title": "Agenda Office 365",
+      "summary": [
+        "Création et suppression d'événements d'agenda, permission dédiée"
+      ],
+      "commits": [
+        {
+          "hash": "793719b",
+          "date": "2026-11-16T23:53:18+01:00",
+          "subject": "feat(o365): routes d'agenda POST/DELETE /api/v1/o365/calendar/events et permission o365_calendar"
+        }
+      ]
+    },
+    {
+      "version": "1.14.1",
+      "date": "2026-10-12T22:58:32+02:00",
+      "commit": "0f14d50",
+      "title": "PDF plus rapides",
+      "summary": [
+        "Modes de lecture PDF (auto, complet, rapide, texte), images allégées"
+      ],
+      "commits": [
+        {
+          "hash": "0f14d50",
+          "date": "2026-10-12T22:58:28+02:00",
+          "subject": "perf(ai): pdf_mode (auto/complet/rapide/texte), images JPEG reduites, lecture renvoyee par piece"
+        }
+      ]
+    },
+    {
+      "version": "1.14.0",
+      "date": "2026-10-12T22:48:37+02:00",
+      "commit": "73d8184",
+      "title": "Réglages IA par requête",
+      "summary": [
+        "max_tokens et température réglables à chaque requête"
+      ],
+      "commits": [
+        {
+          "hash": "73d8184",
+          "date": "2026-10-12T22:48:34+02:00",
+          "subject": "feat(ai): max_tokens et temperature par requete sur /api/v1/ai/query et query-async"
+        }
+      ]
+    },
+    {
+      "version": "1.13.1",
+      "date": "2026-10-12T20:51:32+02:00",
+      "commit": "5e77312",
+      "title": "PDF plus longs",
+      "summary": [
+        "Jusqu'à 40 pages de PDF par requête IA (au lieu de 8)"
+      ],
+      "commits": [
+        {
+          "hash": "5e77312",
+          "date": "2026-10-12T20:51:28+02:00",
+          "subject": "fix(ai): limite de pages PDF portée à 40 (AI_MAX_PDF_PAGES) au lieu de 8"
+        }
+      ]
+    },
+    {
+      "version": "1.13.0",
+      "date": "2026-10-12T20:42:48+02:00",
+      "commit": "be7d82f",
+      "title": "Documents envoyés à l'IA",
+      "summary": [
+        "Images et PDF joints aux requêtes IA",
+        "Liste blanche de fournisseurs par requête"
+      ],
+      "commits": [
+        {
+          "hash": "be7d82f",
+          "date": "2026-10-12T20:42:44+02:00",
+          "subject": "feat(ai): pièces jointes (images, PDF rendus en pages) et liste blanche de fournisseurs sur /api/v1/ai/query et query-async"
+        }
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "date": "2026-10-06T23:00:10+02:00",
+      "commit": "54a6ec0",
+      "title": "Boîte Office 365 enrichie",
+      "summary": [
+        "Pièces jointes, lu / non lu et suppression de messages via le proxy"
+      ],
+      "commits": [
+        {
+          "hash": "54a6ec0",
+          "date": "2026-10-06T23:00:06+02:00",
+          "subject": "feat(o365): pièces jointes, marquer lu/non lu et suppression de messages via le proxy"
+        }
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "date": "2026-10-06T22:54:31+02:00",
+      "commit": "5f89f8e",
+      "title": "Copie et copie cachée",
+      "summary": [
+        "Mails : cc, cci et plusieurs destinataires"
+      ],
+      "commits": [
+        {
+          "hash": "5f89f8e",
+          "date": "2026-10-06T22:52:47+02:00",
+          "subject": "feat(mail): cc et bcc sur POST /api/v1/mail/send, plusieurs destinataires dans to"
+        }
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "date": "2026-10-06T22:53:10+02:00",
+      "commit": "8c31aff",
+      "title": "IA locales et SMS",
+      "summary": [
+        "Deux IA locales : vLLM (Qwen3-Omni multimodal) et transcription Faster-Whisper",
+        "API SMS Frizbi exposée, émetteur personnalisé activé par défaut"
+      ],
+      "commits": [
+        {
+          "hash": "8c31aff",
+          "date": "2026-10-01T15:25:48+02:00",
+          "subject": "feat(sms): expose dans le proxy APM les capacites de l'API Frizbi"
+        },
+        {
+          "hash": "3c2dcf9",
+          "date": "2026-10-01T15:16:58+02:00",
+          "subject": "fix(api-docs): corrige le YAML de /ai/query-progress (description multi-ligne)"
+        },
+        {
+          "hash": "e583253",
+          "date": "2026-10-01T15:00:53+02:00",
+          "subject": "feat(sms): personnalisation de l'emetteur Frizbi (tpoa) activee par defaut"
+        },
+        {
+          "hash": "b2436b7",
+          "date": "2026-09-16T14:01:25+02:00",
+          "subject": "feat(ai): integre deux IA locales (vLLM Qwen3-Omni multimodal, Faster-Whisper STT)"
+        }
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "date": "2026-09-15T22:31:37+02:00",
+      "commit": "5a87ba5",
+      "title": "Catalogue des modèles",
+      "summary": [
+        "Liste des modèles disponibles chez le fournisseur lors de la création"
+      ],
+      "commits": [
+        {
+          "hash": "5a87ba5",
+          "date": "2026-09-15T22:31:29+02:00",
+          "subject": "feat(ai): liste les modèles disponibles chez le fournisseur à la création"
+        }
+      ]
+    },
+    {
+      "version": "1.8.1",
+      "date": "2026-09-14T20:58:05+02:00",
+      "commit": "8a67c59",
+      "title": "Test de santé IA",
+      "summary": [
+        "Les modèles lents à démarrer (Ollama, NVIDIA) ne sont plus déclarés en panne à tort"
+      ],
+      "commits": [
+        {
+          "hash": "8a67c59",
+          "date": "2026-09-14T20:57:57+02:00",
+          "subject": "fix(ai): le test de santé déclarait un modèle down trop tôt pour Ollama/NVIDIA (TTFT long)"
+        }
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-09-14T01:21:53+02:00",
+      "commit": "3bc5026",
+      "title": "Texte IA en direct",
+      "summary": [
+        "Le texte partiel est visible pendant la génération"
+      ],
+      "commits": [
+        {
+          "hash": "3bc5026",
+          "date": "2026-09-14T01:21:50+02:00",
+          "subject": "feat(ai): expose le texte partiel en direct pendant une génération"
+        }
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "date": "2026-09-14T01:03:22+02:00",
+      "commit": "7f12f2f",
+      "title": "Backend plus résistant",
+      "summary": [
+        "Filet de sécurité : une erreur non gérée n'arrête plus le serveur"
+      ],
+      "commits": [
+        {
+          "hash": "7f12f2f",
+          "date": "2026-09-14T01:03:19+02:00",
+          "subject": "fix(server): filet de sécurité contre les crashs process (unhandled rejection)"
+        }
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-09-14T00:55:58+02:00",
+      "commit": "d7d6f87",
+      "title": "IA asynchrone",
+      "summary": [
+        "Interrogation asynchrone avec suivi de la progression en temps réel"
+      ],
+      "commits": [
+        {
+          "hash": "d7d6f87",
+          "date": "2026-09-14T00:55:49+02:00",
+          "subject": "feat(ai): interrogation asynchrone avec progression en temps réel"
+        }
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-09-14T00:26:49+02:00",
+      "commit": "55a1ef4",
+      "title": "Longueur des réponses IA configurable",
+      "summary": [
+        "Nombre maximal de tokens réglable (au lieu de 4000 fixes)"
+      ],
+      "commits": [
+        {
+          "hash": "55a1ef4",
+          "date": "2026-09-14T00:26:40+02:00",
+          "subject": "feat(ai): max_tokens configurable (au lieu de 4000 codé en dur)"
+        }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-09-11T15:02:36+02:00",
+      "commit": "bad5ee1",
+      "title": "Délai IA configurable",
+      "summary": [
+        "Délai d'attente des requêtes IA réglable"
+      ],
+      "commits": [
+        {
+          "hash": "bad5ee1",
+          "date": "2026-09-11T15:02:32+02:00",
+          "subject": "feat(ai): délai d'attente configurable pour /api/v1/ai/query"
+        }
+      ]
+    },
+    {
+      "version": "1.4.1",
+      "date": "2026-09-11T14:12:54+02:00",
+      "commit": "7b00b01",
+      "title": "Choix du modèle IA",
+      "summary": [
+        "Modèle IA sélectionnable par son identifiant technique ou son nom"
+      ],
+      "commits": [
+        {
+          "hash": "7b00b01",
+          "date": "2026-09-11T14:11:57+02:00",
+          "subject": "fix: sélection du modèle IA par identifiant technique ou nom convivial"
+        }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-09-11T13:35:31+02:00",
+      "commit": "e3c41e3",
+      "title": "API d'intelligence artificielle",
+      "summary": [
+        "Nouvelle API d'interrogation IA (Groq, NVIDIA, Ollama)",
+        "Test automatique des modèles toutes les heures"
+      ],
+      "commits": [
+        {
+          "hash": "e3c41e3",
+          "date": "2026-09-11T13:34:25+02:00",
+          "subject": "feat: API d'interrogation IA (Groq/NVIDIA/Ollama) avec test horaire"
+        }
+      ]
+    },
+    {
+      "version": "1.3.3",
+      "date": "2026-09-11T13:18:11+02:00",
+      "commit": "a8341ed",
+      "title": "Connexion AD et accents",
+      "summary": [
+        "Connexion des comptes à accents corrigée (401 « Invalid Credentials »)",
+        "Connexion alignée sur AppDSI : comptes existants, sans compte local",
+        "Recherche AD insensible aux accents"
+      ],
+      "commits": [
+        {
+          "hash": "a8341ed",
+          "date": "2026-09-10T13:48:01+02:00",
+          "subject": "fix: connexion AD en 401 \"Invalid Credentials\" pour les comptes accentues"
+        },
+        {
+          "hash": "fba9c3b",
+          "date": "2026-09-10T13:42:17+02:00",
+          "subject": "fix: connexion AD alignee sur AppDSI (comptes existants, sans compte local)"
+        },
+        {
+          "hash": "4d2b186",
+          "date": "2026-09-10T13:12:45+02:00",
+          "subject": "fix: annule le remplacement accidentel de fichiers partages par des fichiers locaux"
+        },
+        {
+          "hash": "39951fb",
+          "date": "2026-09-10T13:11:44+02:00",
+          "subject": "fix: connexion bloquee en 401 pour les identifiants avec accents"
+        },
+        {
+          "hash": "06ff7d9",
+          "date": "2026-09-10T12:20:18+02:00",
+          "subject": "Merge remote-tracking branch 'origin/main'"
+        },
+        {
+          "hash": "409c194",
+          "date": "2026-09-10T12:13:21+02:00",
+          "subject": "fix: recherche AD insensible aux accents (nom/prenom)"
+        }
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "date": "2026-08-07T11:02:27+02:00",
+      "commit": "c8d4267",
+      "title": "Nouveau logo",
+      "summary": [
+        "Logo de la Ville mis à jour dans les mails"
+      ],
+      "commits": [
+        {
+          "hash": "c8d4267",
+          "date": "2026-08-06T17:39:21+02:00",
+          "subject": "feat(mail-settings): update Ivry logo image"
+        }
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "date": "2026-04-15T04:32:55+02:00",
+      "commit": "66627b5",
+      "title": "Pièces jointes jusqu'à 5 Mo",
+      "summary": [
+        "Taille maximale d'une pièce jointe portée à 5 Mo"
+      ],
+      "commits": [
+        {
+          "hash": "66627b5",
+          "date": "2026-04-15T04:32:38+02:00",
+          "subject": "feat: increase email attachment size limit to 5MB"
+        }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-04-14T21:40:31+02:00",
+      "commit": "4d92214",
+      "title": "Recherche AD élargie",
+      "summary": [
+        "Critères de recherche dans l'annuaire élargis et lecture des attributs plus fiable"
+      ],
+      "commits": [
+        {
+          "hash": "4d92214",
+          "date": "2026-04-14T21:40:20+02:00",
+          "subject": "feat: broaden AD search criteria and improve data extraction robustness"
+        }
+      ]
+    },
+    {
+      "version": "1.2.3",
+      "date": "2026-04-14T16:42:59+02:00",
+      "commit": "8b79fc7",
+      "title": "Mails plus robustes",
+      "summary": [
+        "Modèle de mail plus robuste, expéditeur correctement repris",
+        "Exemples Swagger filtrés des valeurs fictives"
+      ],
+      "commits": [
+        {
+          "hash": "8b79fc7",
+          "date": "2026-04-14T16:42:56+02:00",
+          "subject": "fix(mail): robustesse template, correction mapping expéditeur et filtrage placeholders Swagger"
+        }
+      ]
+    },
+    {
+      "version": "1.2.2",
+      "date": "2026-04-14T15:55:09+02:00",
+      "commit": "614c056",
+      "title": "Stabilisation",
+      "summary": [
+        "Ajustements de mise en production (suite)"
+      ],
+      "commits": [
+        {
+          "hash": "614c056",
+          "date": "2026-04-14T15:54:32+02:00",
+          "subject": "APM final"
+        }
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "date": "2026-04-14T15:51:07+02:00",
+      "commit": "4d2f377",
+      "title": "Stabilisation",
+      "summary": [
+        "Ajustements de mise en production"
+      ],
+      "commits": [
+        {
+          "hash": "4d2f377",
+          "date": "2026-04-14T15:50:57+02:00",
+          "subject": "APM final"
+        }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-04-14T12:30:13+02:00",
+      "commit": "96aa3be",
+      "title": "Pièces jointes dans les mails",
+      "summary": [
+        "Envoi de pièces jointes par l'API mail",
+        "Connexion AD corrigée pour les mots de passe à caractères spéciaux"
+      ],
+      "commits": [
+        {
+          "hash": "96aa3be",
+          "date": "2026-04-14T12:30:02+02:00",
+          "subject": "feat: add mail attachments support and fix AD auth special characters bug"
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-04-14T11:54:47+02:00",
+      "commit": "a140342",
+      "title": "Mails Brevo/SMTP et recherche dans l'annuaire",
+      "summary": [
+        "Configuration séparée Brevo (API) et SMTP, modèle de mail élégant avec éditeur HTML",
+        "API de recherche AD et Azure AD : recherche partielle, multi-termes (NOM PRÉNOM), licences",
+        "Corrections de la documentation Swagger et de l'enregistrement des paramètres Oracle"
+      ],
+      "commits": [
+        {
+          "hash": "a140342",
+          "date": "2026-04-01T15:10:02+02:00",
+          "subject": "feat: add html source view to template editor and restore elegant template"
+        },
+        {
+          "hash": "c2b4c5d",
+          "date": "2026-04-01T14:55:36+02:00",
+          "subject": "feat: dissociate Brevo/SMTP config and add elegant email template"
+        },
+        {
+          "hash": "f821829",
+          "date": "2026-03-25T18:29:25+01:00",
+          "subject": "Fix Swagger and Proxmox configuration: dynamic host discovery and improved sidebar editor"
+        },
+        {
+          "hash": "b2f65c4",
+          "date": "2026-03-25T15:43:56+01:00",
+          "subject": "feat: support de la recherche multi-termes (NOM+PRENOM) pour AD et Azure AD"
+        },
+        {
+          "hash": "4d4be47",
+          "date": "2026-03-25T15:19:09+01:00",
+          "subject": "feat: ajout des API exposees AD et Azure (recherche partielle, infos completes, licences)"
+        },
+        {
+          "hash": "3e6b20b",
+          "date": "2026-03-25T10:11:55+01:00",
+          "subject": "chore: track SQLite database and update .gitignore"
+        },
+        {
+          "hash": "adb24a5",
+          "date": "2026-03-25T09:31:14+01:00",
+          "subject": "chore: add .gitignore and untrack database"
+        },
+        {
+          "hash": "6282d28",
+          "date": "2026-03-25T09:26:32+01:00",
+          "subject": "Fix: Oracle settings save issue and database schema mismatch"
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-03-18T23:05:38+01:00",
+      "commit": "67619f1",
+      "title": "Version initiale de l'APM",
+      "summary": [
+        "Proxy d'API pour les applications de la Ville : clés d'API, liste blanche d'adresses IP (« trust proxies »)",
+        "Services exposés : Office 365 (lecture de boîte), GLPI, Active Directory, Azure AD, Oracle",
+        "Console d'administration avec adresse du backend configurable",
+        "Scripts de déploiement Proxmox et Docker Compose"
+      ],
+      "commits": [
+        {
+          "hash": "67619f1",
+          "date": "2026-03-18T23:05:32+01:00",
+          "subject": "Maj AppDSI Ivry"
+        },
+        {
+          "hash": "74dfdd4",
+          "date": "2026-03-18T17:38:47+01:00",
+          "subject": "fix(frontend): normalize API URL to prevent crashes and white page"
+        },
+        {
+          "hash": "bbccfdb",
+          "date": "2026-03-18T17:31:38+01:00",
+          "subject": "feat(frontend): add runtime backend URL configuration via localStorage and UI"
+        },
+        {
+          "hash": "57c8a10",
+          "date": "2026-03-18T17:29:12+01:00",
+          "subject": "fix: allow manual IP override in setup_proxmox.sh for frontend connectivity"
+        },
+        {
+          "hash": "e9a9273",
+          "date": "2026-03-18T17:10:19+01:00",
+          "subject": "fix: rename portainer container to avoid naming conflicts"
+        },
+        {
+          "hash": "89542b1",
+          "date": "2026-03-18T16:52:01+01:00",
+          "subject": "fix(frontend): remove unused isSaving variable to fix TS build error"
+        },
+        {
+          "hash": "3f2b219",
+          "date": "2026-03-18T16:47:28+01:00",
+          "subject": "feat: add Proxmox deployment scripts and Docker Compose with Portainer"
+        },
+        {
+          "hash": "c189a5b",
+          "date": "2026-03-18T16:21:08+01:00",
+          "subject": "feat: O365 harvesting, GLPI proxy, AD/Azure/Oracle exposure, and permission UI fixes"
+        },
+        {
+          "hash": "2f10b70",
+          "date": "2026-03-18T13:53:34+01:00",
+          "subject": "feat: Add API token toggle & Trust Proxies (IP whitelisting) security module"
+        },
+        {
+          "hash": "c6592c7",
+          "date": "2026-03-17T12:45:07+01:00",
+          "subject": "Initial commit"
+        }
+      ]
+    }
+  ]
+}
