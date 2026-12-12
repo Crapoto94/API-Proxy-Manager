@@ -5,13 +5,19 @@ const cors = require('cors');
 const path = require('path');
 const setupDb = require('./db');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const swaggerJsDoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 
 const app = express();
 const PORT = 8001;
-const SECRET_KEY = 'votre_cle_secrete_ici'; // À sécuriser via .env plus tard
+// Clé de signature des jetons JWT : variable d'environnement JWT_SECRET, sinon clé
+// aléatoire générée au premier démarrage et conservée dans la base (table app_secrets),
+// pour survivre aux redéploiements. Plus de clé codée en dur (n'importe qui lisant le
+// dépôt pouvait fabriquer un jeton admin). Initialisée dans startServer(), avant
+// l'enregistrement des routes.
+let SECRET_KEY = process.env.JWT_SECRET || null;
 
 // Filet de sécurité global : sans ça, une seule promesse rejetée non gérée n'importe où dans
 // l'appli (ex. un événement 'error' de flux SSE émis en dehors du executor de la Promise qui
@@ -160,16 +166,37 @@ async function startServer() {
     }
     // ------------------------------------------
 
+    // --- CLÉ JWT ---
+    if (!SECRET_KEY) {
+        await db.exec('CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        const row = await db.get("SELECT value FROM app_secrets WHERE name = 'jwt_secret'");
+        if (row) {
+            SECRET_KEY = row.value;
+        } else {
+            SECRET_KEY = crypto.randomBytes(48).toString('hex');
+            await db.run("INSERT INTO app_secrets (name, value) VALUES ('jwt_secret', ?)", [SECRET_KEY]);
+            console.log('[APM] Nouvelle clé JWT générée (les sessions existantes doivent se reconnecter)');
+        }
+    }
+
     // --- ENSURE ADMIN USER ---
+    // Créé une seule fois s'il n'existe pas (mot de passe ADMIN_INITIAL_PASSWORD, sinon
+    // aléatoire affiché une fois dans les logs). Auparavant le mot de passe était remis
+    // à « admin » à CHAQUE démarrage, annulant tout changement.
     try {
-        const hashedPassword = await bcrypt.hash('admin', 10);
-        await db.run('INSERT OR IGNORE INTO users (username, password, role, email) VALUES (?, ?, ?, ?)', 
-            ['admin', hashedPassword, 'admin', 'admin@dsihub.local']);
-        // Force update if it already exists but with wrong password
-        await db.run('UPDATE users SET password = ? WHERE username = ?', [hashedPassword, 'admin']);
-        console.log('[APM] Admin user reset to admin/admin');
+        const existing = await db.get('SELECT password FROM users WHERE username = ?', ['admin']);
+        if (!existing) {
+            const initial = process.env.ADMIN_INITIAL_PASSWORD || crypto.randomBytes(9).toString('base64url');
+            await db.run('INSERT INTO users (username, password, role, email) VALUES (?, ?, ?, ?)',
+                ['admin', await bcrypt.hash(initial, 10), 'admin', 'admin@dsihub.local']);
+            console.log(process.env.ADMIN_INITIAL_PASSWORD
+                ? '[APM] Compte admin créé (mot de passe ADMIN_INITIAL_PASSWORD)'
+                : `[APM] Compte admin créé, mot de passe initial : ${initial} — à changer dans Utilisateurs`);
+        } else if (existing.password && await bcrypt.compare('admin', existing.password)) {
+            console.warn('[APM] ATTENTION : le compte admin a encore le mot de passe par défaut « admin » — à changer dans Utilisateurs');
+        }
     } catch (e) {
-        console.error('[APM] Admin reset error:', e.message);
+        console.error('[APM] Admin init error:', e.message);
     }
     // --------------------------
 

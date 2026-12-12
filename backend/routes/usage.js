@@ -240,11 +240,26 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
                 service: PERM_BY_ID[id]?.service || '—', count: p.count, errors: p.errors, last: p.last,
             })).sort((a, b) => b.count - a.count);
 
+            // Usage par service, avec le détail par application et par fonction.
             const byService = {};
-            for (const p of fmtPerms(global)) {
-                if (p.service === '—') continue;
-                const s = byService[p.service] = byService[p.service] || { service: p.service, count: 0, errors: 0 };
-                s.count += p.count; s.errors += p.errors;
+            for (const r of rows) {
+                const perm = PERM_BY_ID[r.perm];
+                if (!perm) continue;
+                const s = byService[perm.service] = byService[perm.service] || { service: perm.service, count: 0, errors: 0, apps: {}, permissions: {} };
+                s.count += r.n; s.errors += r.e || 0;
+                const ak = r.app_id == null ? 'unknown' : r.app_id;
+                const a = s.apps[ak] = s.apps[ak] || { app_id: r.app_id, count: 0, errors: 0, perms: {} };
+                a.count += r.n; a.errors += r.e || 0;
+                a.perms[perm.id] = (a.perms[perm.id] || 0) + r.n;
+                s.permissions[perm.id] = (s.permissions[perm.id] || 0) + r.n;
+            }
+            const appName = Object.fromEntries(apps.map(a => [a.id, a.name]));
+            for (const s of Object.values(byService)) {
+                s.apps = Object.values(s.apps).map(a => ({
+                    ...a, name: a.app_id == null ? 'Clé invalide / absente' : (appName[a.app_id] || `#${a.app_id}`),
+                    perms: Object.entries(a.perms).map(([id, count]) => ({ id, label: PERM_BY_ID[id].label, count })).sort((x, y) => y.count - x.count),
+                })).sort((x, y) => y.count - x.count);
+                s.permissions = Object.entries(s.permissions).map(([id, count]) => ({ id, label: PERM_BY_ID[id].label, count })).sort((x, y) => y.count - x.count);
             }
 
             const appStats = apps.map(a => {

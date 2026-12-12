@@ -122,8 +122,8 @@ const UsageAnalytics: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <Panel title="Usage par service" icon={Layers}>
-                    <HBarList items={g.services.map((s: any) => ({ label: s.service, value: s.count, errors: s.errors }))} />
+                <Panel title="Usage par service" icon={Layers} actions={<span className="text-[10px] font-bold text-slate-400">cliquer pour détailler</span>}>
+                    <ServiceBreakdown services={g.services} onApp={toggleApp} />
                 </Panel>
                 <Panel title="Routes les plus appelées" icon={Route} className="lg:col-span-2" bodyClassName="">
                     <div className="overflow-auto max-h-[320px]">
@@ -250,6 +250,61 @@ const UsageAnalytics: React.FC = () => {
                     </table>
                 </div>
             </Panel>
+        </div>
+    );
+};
+
+/** Usage par service, dépliable : applications qui l'utilisent (et pour quelles fonctions). */
+const ServiceBreakdown: React.FC<{ services: any[]; onApp: (id: number) => void }> = ({ services, onApp }) => {
+    const [open, setOpen] = useState<string | null>(null);
+    const max = Math.max(1, ...services.map(s => s.count));
+    return (
+        <div className="space-y-1">
+            {services.map(s => {
+                const isOpen = open === s.service;
+                return (
+                    <div key={s.service} className={`rounded-md ${isOpen ? 'bg-slate-50 border border-slate-200' : ''}`}>
+                        <button onClick={() => setOpen(isOpen ? null : s.service)} className="w-full text-left px-2 py-1.5 hover:bg-slate-50 rounded-md">
+                            <div className="flex justify-between items-center text-xs mb-0.5">
+                                <span className="font-bold text-slate-700 flex items-center gap-1">
+                                    {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}{s.service}
+                                    <span className="text-[10px] font-medium text-slate-400">· {s.apps.length} appli(s)</span>
+                                </span>
+                                <span className="font-black text-slate-900">
+                                    {fmtNum(s.count)}{s.errors ? <span className="text-rose-600 ml-1">({fmtNum(s.errors)} err.)</span> : null}
+                                </span>
+                            </div>
+                            <div className="h-1.5 bg-slate-100 rounded-sm overflow-hidden ml-4">
+                                <div className="h-full bg-blue-500" style={{ width: `${(s.count / max) * 100}%` }} />
+                            </div>
+                        </button>
+                        {isOpen && (
+                            <div className="px-2 pb-2 pl-6 space-y-2">
+                                <div className="flex flex-wrap gap-1">
+                                    {s.permissions.map((p: any) => (
+                                        <span key={p.id} className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded">{p.label} : {fmtNum(p.count)}</span>
+                                    ))}
+                                </div>
+                                {s.apps.map((a: any) => (
+                                    <div key={a.app_id ?? 'unknown'}>
+                                        <div className="flex justify-between text-xs">
+                                            <button disabled={a.app_id == null} onClick={() => onApp(a.app_id)} className="font-bold text-blue-700 hover:underline disabled:text-amber-700 disabled:no-underline truncate pr-2">{a.name}</button>
+                                            <span className="font-black text-slate-900 shrink-0">
+                                                {fmtNum(a.count)} <span className="font-medium text-slate-400">({fmtPct(a.count / s.count)})</span>
+                                                {a.errors ? <span className="text-rose-600 ml-1">{fmtNum(a.errors)} err.</span> : null}
+                                            </span>
+                                        </div>
+                                        <div className="h-1 bg-slate-200 rounded-sm overflow-hidden mt-0.5">
+                                            <div className="h-full bg-indigo-500" style={{ width: `${(a.count / s.count) * 100}%` }} />
+                                        </div>
+                                        <p className="text-[10px] text-slate-500 mt-0.5">{a.perms.map((p: any) => `${p.label} ${fmtNum(p.count)}`).join(' · ')}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
         </div>
     );
 };
