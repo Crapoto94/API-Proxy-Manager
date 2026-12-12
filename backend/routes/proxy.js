@@ -148,6 +148,7 @@ module.exports = (app, db, authenticateAdmin) => {
             // Clé retrouvée par son empreinte (jamais stockée en clair) ; ancienne clé acceptée pendant le délai de grâce
             const appEntry = await keyPolicy.findApp(db, apiKey);
             if (!appEntry) {
+                app.locals.noteInvalidKey?.(req.ip);
                 return res.status(401).json({ error: 'Invalid or inactive API Key' });
             }
             // Restrictions de la clé : expiration, adresses IP, appels par minute / par jour

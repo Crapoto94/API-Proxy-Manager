@@ -6,6 +6,7 @@ import {
     ChevronDown, ChevronRight, Check, X, AlertTriangle, Save
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import AlertsReportPanel from '../components/AlertsReportPanel';
 import { BarChart, HBarList, Kpi, Panel, Sparkline, fmtAgo, fmtDateTime, fmtNum, fmtPct } from '../components/Charts';
 
 const API_BASE = `${API_BASE_URL}/api`;
@@ -92,6 +93,8 @@ const UsageAnalytics: React.FC = () => {
                     </button>
                 </div>
             </div>
+
+            <AlertsReportPanel />
 
             {notice && (
                 <div className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-3 py-2 rounded-md flex items-center justify-between">

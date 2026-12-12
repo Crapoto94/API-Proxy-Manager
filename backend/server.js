@@ -508,6 +508,8 @@ async function startServer() {
     await require('./key_policy').migrateKeys(db);
     require('./key_inactivity').scheduleInactivityCheck(app, db);
     await require('./backup')(app, db, authenticateAdmin);
+    await require('./anomalies').setupAnomalies(app, db, authenticateAdmin);
+    await require('./monthly_report').setupMonthlyReport(app, db, authenticateAdmin);
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);
