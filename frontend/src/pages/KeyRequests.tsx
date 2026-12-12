@@ -7,7 +7,7 @@ import { API_BASE_URL } from '../config';
 const API = `${API_BASE_URL}/api`;
 type Perm = { id: string; label: string; service: string; access: 'read' | 'write' };
 type Req = {
-    id: number; requested_by: string; name: string; description?: string; owner: string; owner_email: string; tech_contact?: string; tech_email?: string;
+    id: number; source?: string; app_url?: string; requested_by: string; name: string; description?: string; owner: string; owner_email: string; tech_contact?: string; tech_email?: string;
     environment: string; rights: string[]; nova_note?: string; justification: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled';
     decided_by?: string; decided_at?: string; decision_note?: string; app_id?: number; key_retrieved_at?: string; created_at: string; key_ready: boolean;
 };
@@ -125,7 +125,7 @@ const KeyRequests: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                                     {r.environment === 'test' && <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">TEST</span>}
                                 </div>
                                 <p className="text-[11px] text-slate-500 mt-0.5">
-                                    {tab === 'admin' && <>par <b>{r.requested_by}</b> · </>}le {d(r.created_at)} · responsable {r.owner} &lt;{r.owner_email}&gt;
+                                    {tab === 'admin' && <>par <b>{r.requested_by}</b>{r.source === 'application' && <span className="ml-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 text-[10px] font-bold">guichet automatique</span>} · </>}le {d(r.created_at)} · responsable {r.owner} &lt;{r.owner_email}&gt;
                                 </p>
                             </div>
                             <div className="flex items-center gap-1.5">
