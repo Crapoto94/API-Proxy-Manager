@@ -11,6 +11,19 @@ const swaggerJsDoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 
 const app = express();
+
+// Mots de passe refusés pour les comptes locaux : par défaut, égaux à l'identifiant, trop courts.
+const WEAK = ['admin', 'password', 'motdepasse', 'changeme', '123456', 'azerty', 'user'];
+function isWeakPassword(username, pw) {
+    const p = String(pw || '').toLowerCase();
+    return WEAK.includes(p) || p === String(username || '').toLowerCase();
+}
+function passwordProblem(username, pw) {
+    if (pw.length < 12) return 'Au moins 12 caractères';
+    if (isWeakPassword(username, pw)) return 'Mot de passe trop évident';
+    if (!/[a-z]/i.test(pw) || !/\d/.test(pw)) return 'Mélangez lettres et chiffres';
+    return null;
+}
 const PORT = 8001;
 // Clé de signature des jetons JWT : variable d'environnement JWT_SECRET, sinon clé
 // aléatoire générée au premier démarrage et conservée dans la base (table app_secrets),
@@ -117,6 +130,7 @@ async function startServer() {
     // Journal des actions d'administration : avant toutes les routes (middleware)
     await require('./admin_audit')(app, db, authenticateAdmin);
     app.locals.notifySecurity = (evt) => require('./key_alerts').notifyKeyChange(app, db, evt);
+    require('./login_guard').setup(app);
 
     const issueToken = async (user) => {
         let permissions = [];
@@ -322,6 +336,21 @@ async function startServer() {
         const normalize = (s) => String(s || '').trim().toLowerCase().normalize('NFC');
         const targetUsername = normalize(username);
 
+        // Protection contre le verrouillage AD (login_guard.js) : au-delà de 3 échecs, l'APM
+        // n'interroge plus l'AD pour cet identifiant pendant 15 minutes.
+        const guard = require('./login_guard');
+        const blocked = guard.status(username);
+        if (blocked.blocked) {
+            res.set('Retry-After', String(blocked.retryAfter));
+            return res.status(429).json({ message: guard.message(blocked) });
+        }
+        const sendJson = res.json.bind(res);
+        res.json = (body) => {
+            if (res.statusCode === 401) guard.fail(username, 'console APM', req.ip);
+            else if (res.statusCode < 300) guard.success(username);
+            return sendJson(body);
+        };
+
 
         try {
             const allUsers = await db.all('SELECT * FROM users');
@@ -359,6 +388,10 @@ async function startServer() {
                                 [username, '', adUser.mail || adUser.email || '', 'user']
                             );
                             user = await db.get('SELECT * FROM users WHERE id = ?', [result.lastID]);
+                            app.locals.notifySecurity?.({ action: 'Nouveau compte dans la console APM', keyName: username, req,
+                                actor: `${username} (création automatique à la première connexion AD)`,
+                                details: ['Rôle : user', 'Type : compte Active Directory', `Mail : ${user.email || '—'}`],
+                                footer: 'Alerte automatique de l\'APM (comptes de la console). Si ce compte n\'est pas attendu, supprimez-le dans la page « Utilisateurs ».' });
                         } else if (!user.is_ad) {
                             await db.run('UPDATE users SET is_ad = 1 WHERE id = ?', [user.id]);
                             user.is_ad = 1;
@@ -378,11 +411,42 @@ async function startServer() {
                 return res.status(401).json({ message: 'Identifiants invalides' });
             }
 
+            // Mot de passe par défaut ou égal à l'identifiant : changement obligatoire avant d'entrer.
+            if (isWeakPassword(user.username, password)) {
+                const change_token = jwt.sign({ id: user.id, username: user.username, purpose: 'pwchange' }, SECRET_KEY, { expiresIn: '10m' });
+                return res.json({ must_change_password: true, change_token, username: user.username });
+            }
+
             res.json(await app.locals.completeLogin(user));
         } catch (error) {
             console.error('[AUTH ERROR]', error);
             res.status(500).json({ message: error.message });
         }
+    });
+
+    /**
+     * Changement obligatoire du mot de passe (compte local au mot de passe par défaut).
+     * Corps : { change_token, new_password } ; renvoie ensuite la suite normale de la connexion
+     * (jeton de session, ou étape de double authentification si elle est activée).
+     */
+    let pwChangeTries = 0;
+    app.post('/api/auth/change-password', async (req, res) => {
+        const { change_token, new_password } = req.body || {};
+        let claims;
+        try { claims = jwt.verify(String(change_token || ''), SECRET_KEY); } catch { return res.status(401).json({ message: 'Étape expirée : reconnectez-vous' }); }
+        if (claims.purpose !== 'pwchange') return res.status(401).json({ message: 'Jeton invalide' });
+        if (++pwChangeTries > 200) return res.status(429).json({ message: 'Trop de tentatives' });
+        const pw = String(new_password || '');
+        const problem = passwordProblem(claims.username, pw);
+        if (problem) return res.status(400).json({ message: problem });
+        const user = await db.get('SELECT * FROM users WHERE id = ?', [claims.id]);
+        if (!user) return res.status(404).json({ message: 'Compte introuvable' });
+        await db.run('UPDATE users SET password = ? WHERE id = ?', [await bcrypt.hash(pw, 10), user.id]);
+        console.log(`[AUTH] Mot de passe par défaut remplacé pour ${user.username}`);
+        app.locals.notifySecurity?.({ action: 'Mot de passe par défaut remplacé', keyName: user.username, req, actor: user.username,
+            details: ['Le compte utilisait un mot de passe par défaut ; il a été changé à la connexion.'],
+            footer: "Alerte automatique de l'APM (comptes de la console)." });
+        res.json(await app.locals.completeLogin(user));
     });
 
     // Dashboard Stats API
@@ -437,6 +501,9 @@ async function startServer() {
     await require('./routes/calendar')(app, db, authenticateAdmin);
     require('./routes/architecture')(app, db, authenticateAdmin);
     await require('./permissions').migratePermissions(db);
+    await require('./key_policy').migrateKeys(db);
+    require('./key_inactivity').scheduleInactivityCheck(app, db);
+    await require('./backup')(app, db, authenticateAdmin);
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);

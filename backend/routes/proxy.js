@@ -1,4 +1,5 @@
 const { notifyKeyChange } = require('../key_alerts');
+const keyPolicy = require('../key_policy');
 const express = require('express');
 const axios = require('axios');
 const crypto = require('crypto');
@@ -144,10 +145,19 @@ module.exports = (app, db, authenticateAdmin) => {
                 }
             }
 
-            const appEntry = await db.get('SELECT * FROM external_apps WHERE api_key = ? AND is_active = 1', [apiKey]);
+            // Clé retrouvée par son empreinte (jamais stockée en clair) ; ancienne clé acceptée pendant le délai de grâce
+            const appEntry = await keyPolicy.findApp(db, apiKey);
             if (!appEntry) {
                 return res.status(401).json({ error: 'Invalid or inactive API Key' });
             }
+            // Restrictions de la clé : expiration, adresses IP, appels par minute / par jour
+            const refused = await keyPolicy.checkPolicy(db, appEntry, req);
+            if (refused) {
+                if (refused.retryAfter) res.set('Retry-After', String(refused.retryAfter));
+                console.warn(`[SECURITY] Clé « ${appEntry.name} » : ${refused.error}`);
+                return res.status(refused.status).json({ error: refused.error });
+            }
+            if (appEntry.using_old_key) res.set('X-APM-Key-Deprecated', `key rotated, replace it before ${appEntry.old_key_expires} UTC`);
 
             // --- Granular Route Authorization ---
             const path = req.path;
@@ -324,6 +334,9 @@ module.exports = (app, db, authenticateAdmin) => {
         }
         if (!contacts.length) return res.status(400).json({ error: 'mobile or contacts[] is required' });
         if (contacts.some(c => !c.mobile)) return res.status(400).json({ error: 'chaque contact doit avoir un mobile' });
+        // Numéros autorisés et plafond quotidien de SMS propres à la clé
+        const smsRefused = keyPolicy.checkSms(req.externalApp, contacts.map(c => c.mobile));
+        if (smsRefused) return res.status(smsRefused.status).json({ error: smsRefused.error });
 
         const tpoaEnabled = frizbiTpoa(b.tpoa);
 
@@ -1173,6 +1186,13 @@ module.exports = (app, db, authenticateAdmin) => {
     proxyRouter.post('/ad/authenticate', verifyApiKey, async (req, res) => {
         const { username, password } = req.body;
         const ldap = require('ldapjs');
+        // Protection contre le verrouillage AD (login_guard.js), commune à toutes les applications
+        const guard = require('../login_guard');
+        const blocked = guard.status(username);
+        if (blocked.blocked) {
+            res.set('Retry-After', String(blocked.retryAfter));
+            return res.status(429).json({ error: 'Too many failures', message: guard.message(blocked), retry_after: blocked.retryAfter });
+        }
         const config = await db.get('SELECT * FROM ad_settings WHERE id = 1 AND is_enabled = 1');
         if (!config) return res.status(503).json({ error: 'AD service disabled' });
 
@@ -1240,8 +1260,10 @@ module.exports = (app, db, authenticateAdmin) => {
                             responseSent = true;
                             if (bindErr) {
                                 console.error(`[PROXY AD] Bind failed for ${username}:`, bindErr.message);
+                                guard.fail(username, `application « ${req.externalApp?.name || '?'} »`, req.ip);
                                 return res.status(401).json({ error: 'Invalid credentials' });
                             }
+                            guard.success(username);
                             console.log(`[PROXY AD] Auth successful: ${username}`);
                             res.json({ success: true, dn: userDn });
                         }
@@ -1472,9 +1494,14 @@ module.exports = (app, db, authenticateAdmin) => {
      *       200:
      *         description: Liste des modèles avec leur statut
      */
+    // Liste des modèles mise en cache 60 s (DSI HUB l'interroge plusieurs centaines de fois par jour) ;
+    // Cache-Control permet aussi aux applications de garder la réponse 60 s sans rappeler l'APM.
+    let aiModelsCache = { at: 0, data: null };
     proxyRouter.get('/ai/models', verifyApiKey, async (req, res) => {
         try {
-            const models = await app.locals.getAiModelsWithStatus();
+            if (!aiModelsCache.data || Date.now() - aiModelsCache.at > 60000) aiModelsCache = { at: Date.now(), data: await app.locals.getAiModelsWithStatus() };
+            res.set('Cache-Control', 'private, max-age=60');
+            const models = aiModelsCache.data;
             res.json(models);
         } catch (error) {
             res.status(500).json({ error: error.message });
@@ -1758,19 +1785,27 @@ ${texte}` : String(prompt);
         res.json(require('../permissions').PERMISSIONS);
     });
 
+    // Jamais de clé ni d'empreinte renvoyée : préfixe et 4 derniers caractères seulement
     adminRouter.get('/apps', authenticateAdmin, async (req, res) => {
-        const apps = await db.all('SELECT * FROM external_apps');
+        const apps = await db.all(`SELECT ${keyPolicy.PUBLIC_COLUMNS} FROM external_apps`);
         res.json(apps);
     });
 
+    // Création : la clé est renvoyée UNE SEULE FOIS ; seule son empreinte est conservée.
     adminRouter.post('/apps', authenticateAdmin, async (req, res) => {
         const { name, authorized_routes } = req.body;
-        const apiKey = crypto.randomBytes(32).toString('hex');
-        const routesJson = JSON.stringify(authorized_routes || ["*"]);
+        if (!String(name || '').trim()) return res.status(400).json({ error: 'Nom obligatoire' });
+        const { fields, errors } = keyPolicy.cleanKeyFields(req.body, { creating: true });
+        if (errors.length) return res.status(400).json({ error: errors.join(' ; ') });
+        const apiKey = keyPolicy.generateKey(fields.environment);
+        const routesJson = JSON.stringify(Array.isArray(authorized_routes) ? authorized_routes : []);
         try {
-            await db.run('INSERT INTO external_apps (name, api_key, authorized_routes) VALUES (?, ?, ?)', [name, apiKey, routesJson]);
-            res.status(201).json({ name, api_key: apiKey });
-            notifyKeyChange(app, db, { action: 'Nouvelle clé API', keyName: name, req, before: [], after: routesJson });
+            const cols = ['name', 'key_hash', 'key_prefix', 'key_last4', 'authorized_routes', 'created_at', ...Object.keys(fields)];
+            const vals = [String(name).trim(), keyPolicy.hashKey(apiKey), apiKey.slice(0, 13), apiKey.slice(-4), routesJson, new Date().toISOString().slice(0, 19).replace('T', ' '), ...Object.values(fields)];
+            const r = await db.run(`INSERT INTO external_apps (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, vals);
+            res.status(201).json({ id: r.lastID, name, api_key: apiKey, expires_at: fields.expires_at || null });
+            notifyKeyChange(app, db, { action: 'Nouvelle clé API', keyName: name, req, before: [], after: routesJson, keyRow: fields,
+                details: [`Environnement : ${fields.environment === 'test' ? 'test' : 'production'}`, `Responsable : ${fields.owner} <${fields.owner_email}>`, ...(fields.expires_at ? [`Expire le ${fields.expires_at} UTC`] : [])] });
         } catch (e) {
             res.status(400).json({ error: e.message });
         }
@@ -1778,19 +1813,40 @@ ${texte}` : String(prompt);
 
     adminRouter.put('/apps/:id', authenticateAdmin, async (req, res) => {
         const { name, authorized_routes } = req.body;
-        const routesJson = JSON.stringify(authorized_routes || ["*"]);
+        const { fields, errors } = keyPolicy.cleanKeyFields(req.body);
+        if (errors.length) return res.status(400).json({ error: errors.join(' ; ') });
         try {
-            const prev = await db.get('SELECT name, authorized_routes FROM external_apps WHERE id = ?', [req.params.id]);
+            const prev = await db.get(`SELECT ${keyPolicy.PUBLIC_COLUMNS} FROM external_apps WHERE id = ?`, [req.params.id]);
             if (!prev) return res.status(404).json({ error: 'App not found' });
-            await db.run('UPDATE external_apps SET name = ?, authorized_routes = ? WHERE id = ?', [name, routesJson, req.params.id]);
+            const newName = String(name ?? prev.name).trim() || prev.name;
+            const routesJson = Array.isArray(authorized_routes) ? JSON.stringify(authorized_routes) : prev.authorized_routes;
+            const sets = ['name = ?', 'authorized_routes = ?', ...Object.keys(fields).map(k => `${k} = ?`)];
+            await db.run(`UPDATE external_apps SET ${sets.join(', ')} WHERE id = ?`, [newName, routesJson, ...Object.values(fields), req.params.id]);
             res.json({ success: true });
-            if (prev.name !== name || prev.authorized_routes !== routesJson) {
-                notifyKeyChange(app, db, { action: 'Clé API modifiée', keyName: name, req, before: prev.authorized_routes, after: routesJson,
-                    details: prev.name !== name ? [`Renommée : « ${prev.name} » → « ${name} »`] : [] });
+            const changed = Object.entries(fields).filter(([k, v]) => (prev[k] ?? null) !== (v ?? null));
+            const LBL = { owner: 'Responsable', owner_email: 'Mail du responsable', tech_contact: 'Contact technique', tech_email: 'Mail technique', description: 'Description', environment: 'Environnement', expires_at: 'Expiration', allowed_ips: 'Adresses IP autorisées', rate_per_min: 'Appels / minute', quota_daily: 'Appels / jour', sms_daily_max: 'SMS / jour', sms_allowed_numbers: 'Numéros SMS autorisés' };
+            if (prev.name !== newName || prev.authorized_routes !== routesJson || changed.length) {
+                notifyKeyChange(app, db, { action: 'Clé API modifiée', keyName: newName, req, before: prev.authorized_routes, after: routesJson, keyRow: { ...prev, ...fields },
+                    details: [...(prev.name !== newName ? [`Renommée : « ${prev.name} » → « ${newName} »`] : []),
+                        ...changed.map(([k, v]) => `${LBL[k] || k} : ${prev[k] ?? '—'} → ${v ?? '—'}`)] });
             }
         } catch (e) {
             res.status(500).json({ error: e.message });
         }
+    });
+
+    // Renouvellement : nouvelle clé (affichée une fois) ; l'ancienne reste valable pendant le délai de grâce.
+    adminRouter.post('/apps/:id/rotate', authenticateAdmin, async (req, res) => {
+        const prev = await db.get('SELECT id, name, environment, key_hash, owner_email, tech_email FROM external_apps WHERE id = ?', [req.params.id]);
+        if (!prev) return res.status(404).json({ error: 'App not found' });
+        const grace = Math.min(Math.max(parseInt(req.body?.grace_hours ?? 48, 10) || 0, 0), 24 * 30);
+        const apiKey = keyPolicy.generateKey(prev.environment);
+        const oldExpires = grace ? new Date(Date.now() + grace * 3600000).toISOString().slice(0, 19).replace('T', ' ') : null;
+        await db.run(`UPDATE external_apps SET key_hash = ?, key_prefix = ?, key_last4 = ?, old_key_hash = ?, old_key_expires = ?, rotated_at = datetime('now') WHERE id = ?`,
+            [keyPolicy.hashKey(apiKey), apiKey.slice(0, 13), apiKey.slice(-4), grace ? prev.key_hash : null, oldExpires, prev.id]);
+        res.json({ id: prev.id, name: prev.name, api_key: apiKey, old_key_expires: oldExpires });
+        notifyKeyChange(app, db, { action: 'Clé API renouvelée', keyName: prev.name, req, keyRow: prev,
+            details: [grace ? `L'ancienne clé reste valable ${grace} h (jusqu'au ${oldExpires} UTC).` : 'L\'ancienne clé est révoquée immédiatement.'] });
     });
 
     adminRouter.put('/apps/:id/toggle', authenticateAdmin, async (req, res) => {
@@ -1799,7 +1855,10 @@ ${texte}` : String(prompt);
             if (!current) return res.status(404).json({ error: 'App not found' });
             
             const newState = current.is_active === 1 ? 0 : 1;
-            await db.run('UPDATE external_apps SET is_active = ? WHERE id = ?', [newState, req.params.id]);
+            // Réactivation : nouvelle période avant la désactivation automatique pour inactivité
+            await db.run(newState
+                ? "UPDATE external_apps SET is_active = 1, activated_at = datetime('now'), disabled_at = NULL, disabled_reason = NULL WHERE id = ?"
+                : "UPDATE external_apps SET is_active = 0, disabled_at = datetime('now'), disabled_reason = 'Désactivée par un administrateur' WHERE id = ?", [req.params.id]);
             res.json({ id: req.params.id, is_active: newState });
             notifyKeyChange(app, db, { action: newState ? 'Clé API réactivée' : 'Clé API désactivée', keyName: current.name, req, sensitive: !!newState });
         } catch (e) {

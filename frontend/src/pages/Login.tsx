@@ -13,6 +13,10 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
     const [tempApiUrl, setTempApiUrl] = useState(API_BASE_URL);
     const [mfa, setMfa] = useState<{ token: string; username: string } | null>(null);
     const [code, setCode] = useState('');
+    // Compte local au mot de passe par défaut : changement obligatoire avant d'entrer
+    const [pwChange, setPwChange] = useState<{ token: string; username: string } | null>(null);
+    const [newPw, setNewPw] = useState('');
+    const [newPw2, setNewPw2] = useState('');
 
     const handleSaveSettings = () => {
         setApiBaseUrl(tempApiUrl);
@@ -26,12 +30,24 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
         setError('');
         
         try {
+            if (pwChange) {
+                if (newPw !== newPw2) { setError('Les deux saisies diffèrent'); return; }
+                const res = await axios.post(`${API_BASE_URL}/api/auth/change-password`, { change_token: pwChange.token, new_password: newPw });
+                setPwChange(null); setNewPw(''); setNewPw2('');
+                if (res.data.mfa_required) { setMfa({ token: res.data.mfa_token, username: res.data.username }); setCode(''); return; }
+                onLogin(res.data.token, res.data.user);
+                return;
+            }
             if (mfa) {
                 const res = await axios.post(`${API_BASE_URL}/api/auth/login/mfa`, { mfa_token: mfa.token, code });
                 onLogin(res.data.token, res.data.user);
                 return;
             }
             const res = await axios.post(`${API_BASE_URL}/api/auth/login`, { username, password });
+            if (res.data.must_change_password) {
+                setPwChange({ token: res.data.change_token, username: res.data.username }); setPassword('');
+                return;
+            }
             if (res.data.mfa_required) {
                 // Compte protégé par la double authentification : 2e étape
                 setMfa({ token: res.data.mfa_token, username: res.data.username }); setPassword(''); setCode('');
@@ -41,6 +57,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
         } catch (err: any) {
             setError(err.response?.data?.message
                 || (!err.response ? `Serveur APM injoignable (${API_BASE_URL}) : vérifiez le réseau ou acceptez son certificat` : (mfa ? 'Code incorrect' : 'Identifiants invalides')));
+            if (pwChange && err.response?.status === 401) setPwChange(null);
             if (mfa && [401, 429].includes(err.response?.status) && /expirée|essais|reconnectez/i.test(err.response?.data?.message || '')) setMfa(null);
         } finally {
             setIsLoading(false);
@@ -48,7 +65,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
     };
 
     return (
-        <div className="min-h-screen bg-[#0f172a] flex items-center justify-center p-6 bg-glow">
+        <div className="min-h-screen bg-[#0f172a] flex items-center justify-center p-3 sm:p-6 bg-glow">
             <style>{`
                 .bg-glow {
                     background-image: 
@@ -58,7 +75,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
             `}</style>
             
             <div className="w-full max-w-md animate-in fade-in zoom-in duration-500">
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-lg p-12 shadow-2xl overflow-hidden relative">
+                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-lg p-6 sm:p-12 shadow-2xl overflow-hidden relative">
                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-sky-400 to-blue-600"></div>
                     
                     <div className="flex flex-col items-center mb-10">
@@ -70,7 +87,24 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        {mfa ? (
+                        {pwChange ? (
+                        <div className="space-y-3">
+                            <p className="text-sm text-slate-300 text-center">Le compte <b className="text-white">{pwChange.username}</b> utilise un mot de passe par défaut.<br /><span className="text-xs text-slate-400">Choisissez-en un nouveau : au moins 12 caractères, lettres et chiffres.</span></p>
+                            <div className="relative group">
+                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                                <input type="password" autoComplete="new-password" autoFocus required minLength={12}
+                                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500/50 font-semibold"
+                                    placeholder="Nouveau mot de passe" value={newPw} onChange={e => setNewPw(e.target.value)} />
+                            </div>
+                            <div className="relative group">
+                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
+                                <input type="password" autoComplete="new-password" required minLength={12}
+                                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500/50 font-semibold"
+                                    placeholder="Confirmation" value={newPw2} onChange={e => setNewPw2(e.target.value)} />
+                            </div>
+                            <button type="button" onClick={() => { setPwChange(null); setError(''); }} className="text-[11px] font-bold text-slate-400 hover:text-blue-400">← Annuler</button>
+                        </div>
+                        ) : mfa ? (
                         <div className="space-y-2">
                             <p className="text-sm text-slate-300 text-center">Double authentification pour <b className="text-white">{mfa.username}</b>.<br /><span className="text-xs text-slate-400">Saisissez le code à 6 chiffres de votre application d'authentification, ou un code de secours.</span></p>
                             <div className="relative group">
@@ -131,7 +165,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
                             disabled={isLoading}
                             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-2xl shadow-[0_4px_20px_rgba(37,99,235,0.3)] hover:shadow-[0_4px_25px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100"
                         >
-                            {isLoading ? <Loader2 className="animate-spin" size={20} /> : (mfa ? 'VALIDER LE CODE' : 'SE CONNECTER')}
+                            {isLoading ? <Loader2 className="animate-spin" size={20} /> : (pwChange ? 'CHANGER ET ENTRER' : mfa ? 'VALIDER LE CODE' : 'SE CONNECTER')}
                         </button>
                     </form>
 

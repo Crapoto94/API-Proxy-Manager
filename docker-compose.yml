@@ -10,8 +10,10 @@ services:
       - "8001:8001"
     volumes:
       - ./backend/database.sqlite:/app/database.sqlite
+      - ./backups:/app/backups
     environment:
       - NODE_ENV=production
+      - BACKUP_DIR=/app/backups
 
   frontend:
     build:

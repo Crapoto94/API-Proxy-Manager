@@ -22,9 +22,12 @@ axios.delete = async (url, opts) => {
     return { status: 204 };
 };
 
+// Les clés sont retrouvées par leur empreinte SHA-256 (jamais stockées en clair)
+const { hashKey } = require('../key_policy');
 const APPS = {
-    'CLE-AGENDA': { id: 1, name: 'Suivi des congés', api_key: 'CLE-AGENDA', is_active: 1, authorized_routes: JSON.stringify(['o365_calendar']) },
-    'CLE-MAIL': { id: 2, name: 'Autre', api_key: 'CLE-MAIL', is_active: 1, authorized_routes: JSON.stringify(['mail_send']) },
+    [hashKey('CLE-AGENDA')]: { id: 1, name: 'Suivi des congés', is_active: 1, authorized_routes: JSON.stringify(['o365_calendar', 'o365_calendar_write']) },
+    [hashKey('CLE-LECTURE')]: { id: 3, name: 'Lecture seule', is_active: 1, authorized_routes: JSON.stringify(['o365_calendar']) },
+    [hashKey('CLE-MAIL')]: { id: 2, name: 'Autre', is_active: 1, authorized_routes: JSON.stringify(['mail_send']) },
 };
 let azureEnabled = true;
 const fakeDb = {
@@ -63,6 +66,14 @@ test('sans la permission o365_calendar : refusé (403)', async () => {
     const r = await call('POST', '/o365/calendar/events', 'CLE-MAIL', EVENT);
     assert.strictEqual(r.status, 403);
     assert.strictEqual(graphCalls.length, 0);
+});
+
+test('droit agenda en lecture seule : création et suppression refusées (403), lecture autorisée', async () => {
+    assert.strictEqual((await call('POST', '/o365/calendar/events', 'CLE-LECTURE', EVENT)).status, 403);
+    assert.strictEqual((await call('DELETE', '/o365/calendar/events/EV-1?mailbox=agent@ville.fr', 'CLE-LECTURE')).status, 403);
+    assert.strictEqual(graphCalls.length, 0);
+    const r = await call('GET', '/o365/calendar/events?mailbox=agent@ville.fr&start=2026-11-01T00:00:00&end=2026-11-30T00:00:00', 'CLE-LECTURE');
+    assert.notStrictEqual(r.status, 403);
 });
 
 test('création : 201 avec l\'identifiant, seuls les champs autorisés vont à Graph, dans la boîte demandée', async () => {

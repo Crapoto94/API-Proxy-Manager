@@ -202,16 +202,8 @@ module.exports = async function registerNova(app, db, authenticateAdmin) {
         res.json(rows.map(r => ({ ...r, scopes: JSON.parse(r.scopes || '[]'), perimetre: JSON.parse(r.perimetre || '{}') })));
     });
 
-    /**
-     * Demande (ou met à jour) la sous-clé API Nova d'une application APM.
-     * Corps : { api, environnement: prod|test|both, scopes: [...], perimetre: {...} }
-     */
-    app.post('/api/admin/nova/apps/:appId/keys', authenticateAdmin, async (req, res) => {
-        const { api, environnement = 'prod', scopes = [], perimetre = {} } = req.body || {};
-        try {
-            const appRow = await db.get('SELECT id, name, authorized_routes FROM external_apps WHERE id = ?', [req.params.appId]);
-            if (!appRow) return res.status(404).json({ error: 'Application introuvable' });
-            if (!Array.isArray(scopes) || !scopes.length) return res.status(400).json({ error: 'Au moins un droit (scope) est requis' });
+    /** Crée ou ajuste la sous-clé d'une application pour une API Nova et une base ; renvoie { row, existing }. */
+    async function upsertSubKey(appRow, api, environnement, scopes, perimetre, req) {
             const existing = await db.get("SELECT * FROM nova_keys WHERE app_id = ? AND nova_api = ? AND environnement = ? AND status <> 'revoked'", [appRow.id, api, environnement]);
 
             let row;
@@ -235,6 +227,31 @@ module.exports = async function registerNova(app, db, authenticateAdmin) {
                     [appRow.id, api, out.key.id, out.key.prefix || null, cipher.encrypt(out.secret), environnement, JSON.stringify(out.key.scopes || scopes), JSON.stringify(out.key.perimetre || perimetre), req.user?.username || null]);
                 row = { id: r.lastID, created: true };
             }
+            return { row, existing };
+    }
+
+    /** Permission nova_access de la clé APM : présente si et seulement si la clé a au moins une sous-clé active. */
+    async function syncNovaAccess(appId) {
+        const appRow = await db.get('SELECT authorized_routes FROM external_apps WHERE id = ?', [appId]);
+        if (!appRow) return;
+        const routes = JSON.parse(appRow.authorized_routes || '[]');
+        if (routes.includes('*')) return;
+        const n = (await db.get("SELECT COUNT(*) n FROM nova_keys WHERE app_id = ? AND status <> 'revoked'", [appId])).n;
+        const next = n ? [...new Set([...routes, 'nova_access'])] : routes.filter(r => r !== 'nova_access');
+        if (JSON.stringify(next) !== JSON.stringify(routes)) await db.run('UPDATE external_apps SET authorized_routes = ? WHERE id = ?', [JSON.stringify(next), appId]);
+    }
+
+    /**
+     * Demande (ou met à jour) la sous-clé API Nova d'une application APM.
+     * Corps : { api, environnement: prod|test|both, scopes: [...], perimetre: {...} }
+     */
+    app.post('/api/admin/nova/apps/:appId/keys', authenticateAdmin, async (req, res) => {
+        const { api, environnement = 'prod', scopes = [], perimetre = {} } = req.body || {};
+        try {
+            const appRow = await db.get('SELECT id, name, authorized_routes FROM external_apps WHERE id = ?', [req.params.appId]);
+            if (!appRow) return res.status(404).json({ error: 'Application introuvable' });
+            if (!Array.isArray(scopes) || !scopes.length) return res.status(400).json({ error: 'Au moins un droit (scope) est requis' });
+            const { row, existing } = await upsertSubKey(appRow, api, environnement, scopes, perimetre, req);
 
             // La clé APM doit porter la permission nova_access (sauf accès total).
             const routes = JSON.parse(appRow.authorized_routes || '["*"]');
@@ -251,6 +268,85 @@ module.exports = async function registerNova(app, db, authenticateAdmin) {
             });
             res.status(row.created ? 201 : 200).json(row);
         } catch (e) { fail(res, e); }
+    });
+
+    // ---------------------------------------------------------------- droits fins : catalogue de toutes les API Nova
+    // Fonctions (scopes) de chaque API, lues en direct dans son catalogue, avec les routes qu'elles ouvrent (OpenAPI x-scopes).
+    let catCache = { at: 0, data: null };
+    async function catalogues(refresh = false) {
+        if (!refresh && catCache.data && Date.now() - catCache.at < 10 * 60000) return catCache.data;
+        const apis = await db.all('SELECT * FROM nova_apis WHERE is_enabled = 1 ORDER BY sort, id');
+        const data = await Promise.all(apis.map(async (a) => {
+            try {
+                const [cat, spec] = await Promise.all([
+                    novaAdmin(a.id, 'get', '/catalogue'),
+                    axios.get(`${a.base_url}/api/v1/openapi.json`, { timeout: 10000 }).then(r => r.data).catch(() => null),
+                ]);
+                const routes = {};
+                for (const [p, ops] of Object.entries(spec?.paths || {})) {
+                    for (const [m, op] of Object.entries(ops || {})) {
+                        for (const sc of [].concat(op?.['x-scopes'] || [])) (routes[sc] = routes[sc] || []).push({ method: m.toUpperCase(), path: p.replace(/^\/api\/v1/, ''), summary: op.summary || '' });
+                    }
+                }
+                return {
+                    id: a.id, name: a.name, ok: true,
+                    scopes: (cat.scopes || []).map(s => ({ id: s.id, groupe: s.groupe || 'Autres', libelle: s.libelle || s.id, description: s.description || '', sensible: !!s.sensible, write: !!s.ecriture || String(s.id).endsWith(':write'), routes: routes[s.id] || [] })),
+                    dimensions: cat.dimensions || [], presets: (cat.presets || []).map(p => ({ nom: p.nom, description: p.description, scopes: p.scopes || [] })),
+                    bases: Object.keys(cat.bases || { prod: 1 }),
+                };
+            } catch (e) { return { id: a.id, name: a.name, ok: false, error: e.message, scopes: [], dimensions: [], presets: [] }; }
+        }));
+        catCache = { at: Date.now(), data };
+        return data;
+    }
+    app.get('/api/admin/nova/catalogues', authenticateAdmin, async (req, res) => {
+        try { res.json(await catalogues(!!req.query.refresh)); } catch (e) { fail(res, e); }
+    });
+
+    /**
+     * Droits Nova d'une clé APM, API par API, en une fois (éditeur de clé).
+     * Corps : { access: { <api>: { environnement: prod|test|both, scopes: [...], perimetre: {...} } } }
+     * scopes vide → les sous-clés de cette API sont révoquées. Les API absentes du corps ne changent pas.
+     */
+    app.put('/api/admin/nova/apps/:appId/access', authenticateAdmin, async (req, res) => {
+        const access = req.body?.access || {};
+        const appRow = await db.get('SELECT id, name, authorized_routes FROM external_apps WHERE id = ?', [req.params.appId]);
+        if (!appRow) return res.status(404).json({ error: 'Application introuvable' });
+        const results = [], details = [];
+        let sensitive = false;
+        for (const [api, conf] of Object.entries(access)) {
+            if (!(await db.get('SELECT id FROM nova_apis WHERE id = ?', [api]))) { results.push({ api, error: 'API inconnue' }); continue; }
+            const scopes = Array.isArray(conf?.scopes) ? [...new Set(conf.scopes.map(String))] : [];
+            const env = ['prod', 'test', 'both'].includes(conf?.environnement) ? conf.environnement : 'prod';
+            const perimetre = conf?.perimetre && typeof conf.perimetre === 'object' ? conf.perimetre : {};
+            try {
+                const current = await db.all("SELECT * FROM nova_keys WHERE app_id = ? AND nova_api = ? AND status <> 'revoked'", [appRow.id, api]);
+                if (!scopes.length) {
+                    for (const k of current) {
+                        try { await novaAdmin(api, 'post', `/keys/${k.nova_key_id}/revoke`); } catch (e) { results.push({ api, warning: e.message }); }
+                        await db.run("UPDATE nova_keys SET status = 'revoked', secret_enc = NULL WHERE id = ?", [k.id]);
+                    }
+                    if (current.length) { results.push({ api, revoked: current.length }); details.push(`${api} : accès retiré (sous-clé révoquée)`); }
+                    continue;
+                }
+                const same = current.find(k => k.environnement === env);
+                const before = same ? JSON.parse(same.scopes || '[]') : [];
+                if (same && JSON.stringify([...before].sort()) === JSON.stringify([...scopes].sort()) && JSON.stringify(JSON.parse(same.perimetre || '{}')) === JSON.stringify(perimetre)) { results.push({ api, unchanged: true }); continue; }
+                const { row } = await upsertSubKey(appRow, api, env, scopes, perimetre, req);
+                // Une autre base que celle demandée : l'ancienne sous-clé est révoquée
+                for (const k of current.filter(k => k.environnement !== env)) {
+                    try { await novaAdmin(api, 'post', `/keys/${k.nova_key_id}/revoke`); } catch { /* déjà révoquée */ }
+                    await db.run("UPDATE nova_keys SET status = 'revoked', secret_enc = NULL WHERE id = ?", [k.id]);
+                }
+                results.push({ api, ...row });
+                const added = scopes.filter(s => !before.includes(s)), removed = before.filter(s => !scopes.includes(s));
+                if (added.some(s => s.endsWith(':write'))) sensitive = true;
+                details.push(`${api} (${env}) : ${row.created ? 'nouvelle sous-clé' : 'droits ajustés'}${added.length ? ` · ajoutés : ${added.join(', ')}` : ''}${removed.length ? ` · retirés : ${removed.join(', ')}` : ''}`);
+            } catch (e) { results.push({ api, error: e.message }); }
+        }
+        await syncNovaAccess(appRow.id);
+        if (details.length) notifyKeyChange(app, db, { action: 'Droits API Nova modifiés', keyName: appRow.name, req, sensitive, details });
+        res.json({ results });
     });
 
     app.post('/api/admin/nova/keys/:id/:action', authenticateAdmin, async (req, res) => {

@@ -47,10 +47,12 @@ async function notifyKeyChange(app, db, evt) {
         if (!sendMail) return;
         const admins = await db.all("SELECT email FROM users WHERE role = 'admin' AND email IS NOT NULL AND trim(email) <> ''");
         const extra = (process.env.KEY_ALERT_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean);
+        // Responsable et contact technique de la clé concernée
+        if (evt.keyRow) for (const k of ['owner_email', 'tech_email']) if (evt.keyRow[k]) extra.push(String(evt.keyRow[k]).trim());
         const to = [...new Set([...admins.map(a => a.email.trim()), ...extra])];
         if (!to.length) { console.warn('[KEY ALERT] Aucun administrateur avec adresse mail : alerte non envoyée'); return; }
 
-        const actor = evt.req?.user?.username || 'inconnu';
+        const actor = evt.actor || evt.req?.user?.username || 'inconnu';
         const ip = evt.req?.ip || evt.req?.headers?.['x-forwarded-for'] || '';
         const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
         let body = '', sensitive = !!evt.sensitive;
@@ -70,7 +72,7 @@ async function notifyKeyChange(app, db, evt) {
     ${ip ? `<tr><td style="padding:1px 12px 1px 0">Depuis</td><td>${esc(ip)}</td></tr>` : ''}
   </table>
   ${body}
-  <p style="margin-top:16px;font-size:12px;color:#64748b">Alerte automatique de l'APM (gestion des clés API). Si cette modification n'est pas attendue, désactivez la clé dans la page « Clés API ».</p>
+  <p style="margin-top:16px;font-size:12px;color:#64748b">${esc(evt.footer || "Alerte automatique de l'APM (gestion des clés API). Si cette modification n'est pas attendue, désactivez la clé dans la page « Clés API ».")}</p>
 </div>`;
         await sendMail(to.join(','), subject, html);
         console.log(`[KEY ALERT] ${evt.action} « ${evt.keyName} » par ${actor} → ${to.length} destinataire(s)`);

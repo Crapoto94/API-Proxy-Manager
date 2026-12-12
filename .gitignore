@@ -21,3 +21,7 @@ frontend/node_modules/
 
 # Script de déploiement local (contient des identifiants)
 pulldocker.ini
+
+# Sauvegardes automatiques de la base (montées dans le conteneur backend)
+backups/
+backend/backups/

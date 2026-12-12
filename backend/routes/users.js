@@ -139,6 +139,9 @@ module.exports = (app, db, authenticateAdmin) => {
                 [username, hashedPassword, email || '', role || 'user', isAdUser]
             );
             res.status(201).json({ id: result.lastID, username, email, role, is_ad: isAdUser });
+            app.locals.notifySecurity?.({ action: 'Nouveau compte dans la console APM', keyName: username, req, sensitive: (role || 'user') === 'admin',
+                details: [`Rôle : ${role || 'user'}`, `Type : ${isAdUser ? 'compte Active Directory' : 'compte local'}`, `Mail : ${email || '—'}`],
+                footer: 'Alerte automatique de l\'APM (comptes de la console). Si ce compte n\'est pas attendu, supprimez-le dans la page « Utilisateurs ».' });
         } catch (error) {
             if (error.message.includes('UNIQUE constraint failed')) {
                 return res.status(400).json({ message: 'Cet utilisateur existe déjà' });
