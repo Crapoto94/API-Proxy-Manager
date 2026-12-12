@@ -14,7 +14,7 @@
  * log_maintenance.js). Les horodatages SQLite sont en UTC ; jours et heures sont
  * ramenés à l'heure de Paris.
  */
-const { PERMISSIONS, permissionForLoggedEndpoint } = require('../permissions');
+const { PERMISSIONS, permissionForLoggedEndpoint, isControlEndpoint } = require('../permissions');
 const { normalizeEndpoint } = require('../log_maintenance');
 
 const TZ = 'Europe/Paris';
@@ -150,7 +150,8 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
             for (const r of svcRows) {
                 const svc = PERM_BY_ID[permissionForLoggedEndpoint(r.method, r.ep)]?.service;
                 if (!svc) continue;
-                svcCalls[svc] = svcCalls[svc] || { n: 0, e: 0 };
+                svcCalls[svc] = svcCalls[svc] || { n: 0, e: 0, c: 0 };
+                if (isControlEndpoint(r.ep)) { svcCalls[svc].c += r.n; continue; }
                 svcCalls[svc].n += r.n; svcCalls[svc].e += r.e;
             }
 
@@ -166,7 +167,7 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
                     apps_total: apps.length,
                     apps_enabled: apps.filter(a => a.is_active).length,
                 },
-                services: services.map(s => ({ ...s, calls_24h: svcCalls[s.name]?.n || 0, errors_24h: svcCalls[s.name]?.e || 0 })),
+                services: services.map(s => ({ ...s, calls_24h: svcCalls[s.name]?.n || 0, control_24h: svcCalls[s.name]?.c || 0, errors_24h: svcCalls[s.name]?.e || 0 })),
                 recent,
                 apps: apps.map(a => ({
                     id: a.id, name: a.name, is_active: a.is_active, created_at: a.created_at,
@@ -245,17 +246,19 @@ module.exports = function registerUsageRoutes(app, db, authenticateAdmin) {
             for (const r of rows) {
                 const perm = PERM_BY_ID[r.perm];
                 if (!perm) continue;
-                const s = byService[perm.service] = byService[perm.service] || { service: perm.service, count: 0, errors: 0, apps: {}, permissions: {} };
-                s.count += r.n; s.errors += r.e || 0;
+                const s = byService[perm.service] = byService[perm.service] || { service: perm.service, count: 0, control: 0, errors: 0, apps: {}, permissions: {} };
                 const ak = r.app_id == null ? 'unknown' : r.app_id;
-                const a = s.apps[ak] = s.apps[ak] || { app_id: r.app_id, count: 0, errors: 0, perms: {} };
+                const a = s.apps[ak] = s.apps[ak] || { app_id: r.app_id, count: 0, control: 0, errors: 0, perms: {} };
+                // count = vrais appels ; control = appels de contrôle (voir isControlEndpoint)
+                if (isControlEndpoint(r.ep)) { s.control += r.n; a.control += r.n; continue; }
+                s.count += r.n; s.errors += r.e || 0;
                 a.count += r.n; a.errors += r.e || 0;
                 a.perms[perm.id] = (a.perms[perm.id] || 0) + r.n;
                 s.permissions[perm.id] = (s.permissions[perm.id] || 0) + r.n;
             }
             const appName = Object.fromEntries(apps.map(a => [a.id, a.name]));
             for (const s of Object.values(byService)) {
-                s.apps = Object.values(s.apps).map(a => ({
+                s.apps = Object.values(s.apps).filter(a => a.count > 0).map(a => ({
                     ...a, name: a.app_id == null ? 'Clé invalide / absente' : (appName[a.app_id] || `#${a.app_id}`),
                     perms: Object.entries(a.perms).map(([id, count]) => ({ id, label: PERM_BY_ID[id].label, count })).sort((x, y) => y.count - x.count),
                 })).sort((x, y) => y.count - x.count);

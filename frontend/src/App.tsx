@@ -204,12 +204,27 @@ const App = () => {
   const [user, setUser] = useState<any>(JSON.parse(localStorage.getItem('apm_user') || 'null'));
 
   useEffect(() => {
-    if (token) {
-      axios.interceptors.request.use(config => {
-        config.headers.Authorization = `Bearer ${token}`;
-        return config;
-      });
-    }
+    if (!token) return;
+    // Intercepteurs retirés au changement de jeton : sans cela, l'ancien jeton (ajouté
+    // en premier, donc appliqué en dernier) écrasait le nouveau après une reconnexion.
+    const req = axios.interceptors.request.use(config => {
+      config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+    // Jeton refusé (expiré, ou signé avec une ancienne clé du serveur) : retour à
+    // l'écran de connexion au lieu de pages en erreur 403.
+    const res = axios.interceptors.response.use(undefined, error => {
+      const status = error.response?.status;
+      const message = error.response?.data?.message;
+      if ((status === 403 && message === 'Token invalide ou expiré') || (status === 401 && message === 'Authentification requise')) {
+        handleLogout();
+      }
+      return Promise.reject(error);
+    });
+    return () => {
+      axios.interceptors.request.eject(req);
+      axios.interceptors.response.eject(res);
+    };
   }, [token]);
 
   const handleLogin = (newToken: string, newUser: any) => {

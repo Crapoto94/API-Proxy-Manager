@@ -272,6 +272,7 @@ const ServiceBreakdown: React.FC<{ services: any[]; onApp: (id: number) => void 
                                 </span>
                                 <span className="font-black text-slate-900">
                                     {fmtNum(s.count)}{s.errors ? <span className="text-rose-600 ml-1">({fmtNum(s.errors)} err.)</span> : null}
+                                    {s.control ? <span className="text-slate-400 font-medium ml-1" title="Appels de contrôle (liste des modèles, suivi d'avancement), non comptés">(+{fmtNum(s.control)} contrôles)</span> : null}
                                 </span>
                             </div>
                             <div className="h-1.5 bg-slate-100 rounded-sm overflow-hidden ml-4">

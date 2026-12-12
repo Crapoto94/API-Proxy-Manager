@@ -63,4 +63,15 @@ function permissionForLoggedEndpoint(method, endpoint) {
     return permissionForRequest(String(method || 'GET').toUpperCase(), path);
 }
 
-module.exports = { PERMISSIONS, permissionForRequest, permissionForLoggedEndpoint };
+/**
+ * Appels « de contrôle » : ils ne déclenchent aucun traitement métier (liste des modèles
+ * IA, suivi de l'avancement d'une requête IA asynchrone). Comptés à part dans les
+ * statistiques pour ne pas gonfler les volumes (ex. 11 000 appels /ai/models par mois
+ * d'une appli qui vérifie la liste toutes les 4 minutes).
+ */
+function isControlEndpoint(endpoint) {
+    const path = String(endpoint || '').split('?')[0].replace(/^\/api\/v1/, '');
+    return path.startsWith('/ai/models') || path.startsWith('/ai/query-progress');
+}
+
+module.exports = { PERMISSIONS, permissionForRequest, permissionForLoggedEndpoint, isControlEndpoint };

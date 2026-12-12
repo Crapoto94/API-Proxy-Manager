@@ -116,6 +116,7 @@ const Dashboard: React.FC = () => {
                                     </span>
                                     <p className="text-[10px] font-bold text-slate-500 mt-0.5">
                                         {fmtNum(s.calls_24h)}{s.errors_24h ? <span className="text-rose-600"> · {s.errors_24h} err.</span> : null}
+                                        {s.control_24h ? <span className="text-slate-400 font-medium" title="Appels de contrôle (liste des modèles, suivi d'avancement), non comptés"> (+{fmtNum(s.control_24h)} ctrl)</span> : null}
                                     </p>
                                 </div>
                             </div>
