@@ -154,7 +154,7 @@ const O365Settings: React.FC = () => {
 
             {activeTab === 'config' ? (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <form onSubmit={handleSave} className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+                    <form onSubmit={handleSave} className="lg:col-span-2 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                         <div className="p-8 space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
@@ -229,7 +229,7 @@ const O365Settings: React.FC = () => {
                     </form>
 
                     <div className="space-y-6">
-                        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-[2.5rem] text-white shadow-xl shadow-blue-500/20">
+                        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-lg text-white shadow-xl shadow-blue-500/20">
                             <ShieldCheck size={32} className="mb-4 text-blue-200" />
                             <h3 className="text-xl font-black mb-2">Sécurité Azure AD</h3>
                             <p className="text-blue-100 text-sm leading-relaxed font-medium">
@@ -243,7 +243,7 @@ const O365Settings: React.FC = () => {
                     </div>
                 </div>
             ) : (
-                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
+                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
                     <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                         <div>
                             <h3 className="text-lg font-black text-slate-900">Messages Récents</h3>
@@ -312,7 +312,7 @@ const O365Settings: React.FC = () => {
             {selectedMessage && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-md" onClick={() => setSelectedMessage(null)}></div>
-                    <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-[3rem] shadow-2xl relative overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
+                    <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-lg shadow-2xl relative overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
                         <div className="p-8 border-b border-slate-100 flex items-start justify-between bg-slate-50/50 shrink-0">
                             <div>
                                 <h3 className="text-2xl font-black text-slate-900">{selectedMessage.subject}</h3>

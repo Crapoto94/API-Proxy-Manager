@@ -1,7 +1,7 @@
 const ldap = require('ldapjs');
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
-const { fuzzyAccentLDAPValue, decodeEntryAttrs, decodeLDAPString } = require('./ldap_helpers');
+const { fuzzyAccentLDAPValue, decodeEntryAttrs, decodeLDAPString, buildLoginFilter } = require('./ldap_helpers');
 
 module.exports = function(app, db, authenticateAdmin, SECRET_KEY) {
 
@@ -71,9 +71,9 @@ module.exports = function(app, db, authenticateAdmin, SECRET_KEY) {
                     client.destroy();
                     return reject(new Error('Erreur de liaison AD : ' + err.message));
                 }
-                const safeUser = escapeLDAPSearchFilter(username);
+                // Identifiant AD nu OU adresse mail complète (voir buildLoginFilter).
                 const searchOptions = {
-                    filter: `(sAMAccountName=${safeUser})`,
+                    filter: buildLoginFilter(username),
                     scope: 'sub',
                     attributes: ['dn', 'cn', 'memberOf', 'mail', 'displayName']
                 };
@@ -83,7 +83,8 @@ module.exports = function(app, db, authenticateAdmin, SECRET_KEY) {
                         return reject(new Error('Erreur de recherche AD : ' + err.message));
                     }
                     let userEntry = null;
-                    res.on('searchEntry', (entry) => { userEntry = flattenLDAPEntry(entry); });
+                    let entryCount = 0;
+                    res.on('searchEntry', (entry) => { entryCount++; userEntry = flattenLDAPEntry(entry); });
                     res.on('error', (err) => { client.destroy(); reject(err); });
                     res.on('end', () => {
                         // Régression corrigée (réalignée sur AppDSI, cf. shared/ad_auth.js) : sans ce
@@ -92,6 +93,11 @@ module.exports = function(app, db, authenticateAdmin, SECRET_KEY) {
                         // renvoyer un 401 propre — la Promise ne se résolvait/rejetait jamais.
                         if (!userEntry) {
                             console.warn(`[AD Auth] Utilisateur AD introuvable pour sAMAccountName: ${username}`);
+                            client.destroy();
+                            return resolve(null);
+                        }
+                        if (entryCount > 1) {
+                            console.warn(`[AD Auth] Identifiant ambigu (${entryCount} comptes) : ${username}`);
                             client.destroy();
                             return resolve(null);
                         }

@@ -4,9 +4,22 @@ const path = require('path');
 
 async function setupDb() {
     const db = await open({
-        filename: path.join(__dirname, 'database.sqlite'),
+        // DB_PATH : permet de pointer une autre base (tests sur une copie) ; défaut inchangé.
+        filename: process.env.DB_PATH || path.join(__dirname, 'database.sqlite'),
         driver: sqlite3.Database
     });
+
+    // Réglages de performance SQLite :
+    // - busy_timeout : attend un verrou au lieu d'échouer en SQLITE_BUSY ;
+    // - cache 64 Mo et tables temporaires en mémoire (tris, COUNT sur sous-requête).
+    // Pas de journal_mode=WAL : docker-compose ne monte que le fichier database.sqlite,
+    // les fichiers -wal/-shm resteraient dans le conteneur et seraient perdus à chaque
+    // redéploiement. À activer seulement si on monte le dossier de la base.
+    await db.exec(`
+        PRAGMA busy_timeout = 5000;
+        PRAGMA cache_size = -65536;
+        PRAGMA temp_store = MEMORY;
+    `);
 
     // Ensure core tables exist (in case of fresh start)
     // Most tables will already be there from the copy
@@ -252,6 +265,14 @@ async function setupDb() {
         // Column probably already exists
     }
 
+    // Durée de traitement de chaque appel externe (statistiques de latence).
+    try {
+        await db.run('ALTER TABLE proxy_logs ADD COLUMN duration_ms INTEGER');
+        console.log('[DB] Colonne duration_ms ajoutée à proxy_logs');
+    } catch (e) {
+        // Column probably already exists
+    }
+
     // Délai d'attente (ms) pour /api/v1/ai/query — configurable, car une IA locale
     // (Ollama, gros modèle) peut être bien plus lente que les API cloud (Groq/NVIDIA).
     // Défaut 300000 (5 min), au lieu des 60000 auparavant codés en dur dans runAiQuery.
@@ -303,6 +324,33 @@ async function setupDb() {
     } catch (e) {
         // Column probably already exists
     }
+
+    // Index de proxy_logs : sans eux, l'affichage des derniers journaux (tableau de
+    // bord, page Journaux) relisait toute la table (2 Go en prod, ~18 s) pour trier.
+    await db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_proxy_logs_timestamp ON proxy_logs(timestamp);
+        -- Index « couvrant » des statistiques d'usage (routes/usage.js) : les agrégats
+        -- se calculent sans lire les lignes, donc sans toucher aux gros payloads.
+        CREATE INDEX IF NOT EXISTS idx_proxy_logs_stats ON proxy_logs(timestamp, app_id, status, method, endpoint, duration_ms);
+        CREATE INDEX IF NOT EXISTS idx_proxy_logs_app_id ON proxy_logs(app_id, id);
+        CREATE INDEX IF NOT EXISTS idx_proxy_logs_status ON proxy_logs(status, id);
+    `);
+
+    // Archive agrégée des journaux anciens (voir log_maintenance.js) : une ligne par
+    // jour × application × route × méthode, avec le nombre d'appels et d'erreurs.
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS proxy_logs_daily (
+            day TEXT NOT NULL,
+            app_id INTEGER,
+            endpoint TEXT NOT NULL,
+            method TEXT,
+            total INTEGER NOT NULL DEFAULT 0,
+            errors INTEGER NOT NULL DEFAULT 0,
+            last_status INTEGER,
+            UNIQUE(day, app_id, endpoint, method)
+        );
+        CREATE INDEX IF NOT EXISTS idx_proxy_logs_daily_day ON proxy_logs_daily(day);
+    `);
 
     // Insert default mail settings if not exists
     await db.run('INSERT OR IGNORE INTO mail_settings (id) VALUES (1)');

@@ -44,7 +44,7 @@ const Login: React.FC<{ onLogin: (token: string, user: any) => void }> = ({ onLo
             `}</style>
             
             <div className="w-full max-w-md animate-in fade-in zoom-in duration-500">
-                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-[2.5rem] p-12 shadow-2xl overflow-hidden relative">
+                <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-lg p-12 shadow-2xl overflow-hidden relative">
                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-sky-400 to-blue-600"></div>
                     
                     <div className="flex flex-col items-center mb-10">

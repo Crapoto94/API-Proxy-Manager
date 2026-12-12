@@ -259,7 +259,7 @@ const AISettings: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <form onSubmit={handleSaveSettings} className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+                <form onSubmit={handleSaveSettings} className="lg:col-span-2 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                     <div className="p-8 space-y-6">
                         <div className="grid grid-cols-1 gap-6">
                             <div className="space-y-2">
@@ -423,7 +423,7 @@ const AISettings: React.FC = () => {
                 </form>
 
                 <div className="space-y-6">
-                    <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-[2.5rem] text-white shadow-xl shadow-blue-500/20">
+                    <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-lg text-white shadow-xl shadow-blue-500/20">
                         <ShieldCheck size={32} className="mb-4 text-blue-200" />
                         <h3 className="text-xl font-black mb-2">Surveillance automatique</h3>
                         <p className="text-blue-100 text-sm leading-relaxed font-medium">
@@ -435,7 +435,7 @@ const AISettings: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                 <div className="p-8 border-b border-slate-100 bg-slate-50/50">
                     <h3 className="text-lg font-black text-slate-900">Modèles configurés</h3>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Un ou plusieurs modèles nommés par fournisseur</p>

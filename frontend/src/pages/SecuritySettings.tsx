@@ -101,7 +101,7 @@ const SecuritySettings: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     {/* Main Settings Panel */}
                     <div className="lg:col-span-1 space-y-6">
-                        <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden relative">
+                        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden relative">
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
                             <div className="p-8">
                                 <div className="flex items-start justify-between mb-6">
@@ -142,7 +142,7 @@ const SecuritySettings: React.FC = () => {
 
                     {/* IPs List Panel */}
                     <div className="lg:col-span-2">
-                        <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden h-full flex flex-col opacity-100 transition-opacity duration-300" style={{ opacity: trustEnabled ? 1 : 0.6 }}>
+                        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden h-full flex flex-col opacity-100 transition-opacity duration-300" style={{ opacity: trustEnabled ? 1 : 0.6 }}>
                             <div className="p-6 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div>
                                     <h3 className="text-base font-black text-slate-900">Liste des IP Autorisées</h3>

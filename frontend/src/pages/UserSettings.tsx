@@ -25,6 +25,7 @@ const AVAILABLE_PERMISSIONS = [
   { route: '/', label: 'Dashboard', icon: LayoutDashboard },
   { route: '/mail-settings', label: 'Paramètres Mail SMTP', icon: Settings },
   { route: '/frizbi-settings', label: 'Paramètres SMS Frizbi', icon: MessageSquare },
+  { route: '/usage', label: 'Analyse des usages', icon: ScrollText },
   { route: '/logs', label: 'Logs Proxy', icon: ScrollText },
   { route: '/directory', label: 'Annuaire AD', icon: Shield },
   { route: '/o365', label: 'Messagerie O365', icon: Mail },
@@ -250,7 +251,7 @@ const UserSettings: React.FC = () => {
 
             {/* USERS TAB VIEW */}
             {activeTab === 'users' && (
-                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden min-h-[500px] flex flex-col">
+                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden min-h-[500px] flex flex-col">
                     <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col md:flex-row items-center justify-between gap-4">
                         <div className="relative w-full md:w-96 group">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors" size={18} />
@@ -348,7 +349,7 @@ const UserSettings: React.FC = () => {
 
             {/* ROLES TAB VIEW */}
             {activeTab === 'roles' && (
-                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden min-h-[500px] flex flex-col">
+                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden min-h-[500px] flex flex-col">
                     <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex justify-end">
                         <button 
                             onClick={() => handleOpenRoleModal()}
@@ -423,7 +424,7 @@ const UserSettings: React.FC = () => {
             {isUserModalOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-sm" onClick={() => setIsUserModalOpen(false)}></div>
-                    <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+                    <div className="bg-white w-full max-w-2xl rounded-lg shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
                         <div className="absolute top-0 left-0 w-full h-1 bg-blue-600"></div>
                         <div className="px-10 py-8 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
                             <h3 className="text-xl font-black text-slate-900">
@@ -586,7 +587,7 @@ const UserSettings: React.FC = () => {
             {isRoleModalOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-sm" onClick={() => setIsRoleModalOpen(false)}></div>
-                    <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+                    <div className="bg-white w-full max-w-2xl rounded-lg shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
                         <div className="absolute top-0 left-0 w-full h-1 bg-slate-900"></div>
                         <div className="px-10 py-8 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
                             <h3 className="text-xl font-black text-slate-900">

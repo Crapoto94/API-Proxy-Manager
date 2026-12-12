@@ -37,11 +37,14 @@ const AVAILABLE_PERMISSIONS = [
     { id: 'sms_send', name: 'Envoi SMS (Frizbi)', icon: Smartphone },
     { id: 'mail_send', name: 'Envoi Mail (SMTP)', icon: Mail },
     { id: 'ad_search', name: 'Recherche AD', icon: ShieldCheck },
+    { id: 'ad_read', name: 'Fiche utilisateur AD', icon: ShieldCheck },
     { id: 'ad_auth', name: 'Authentification AD', icon: ShieldCheck },
     { id: 'azure_search', name: 'Recherche Azure AD', icon: Globe },
+    { id: 'azure_read', name: 'Fiche utilisateur Azure AD', icon: Globe },
     { id: 'oracle_query', name: 'Requêtes Oracle', icon: Database },
     { id: 'oracle_sync', name: 'Synchro Oracle', icon: RefreshCw },
     { id: 'o365_read', name: 'Lecture O365', icon: Mail },
+    { id: 'o365_manage', name: 'Gestion des messages O365', icon: Mail },
     { id: 'o365_harvest', name: 'Moissonnage O365', icon: RefreshCw },
     { id: 'o365_calendar', name: 'Agenda O365 (événements)', icon: CalendarDays },
     { id: 'glpi_read', name: 'Stats GLPI', icon: Activity },
@@ -231,7 +234,7 @@ const AppManagement: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
                         <Smartphone size={24} />
                     </div>
@@ -240,7 +243,7 @@ const AppManagement: React.FC = () => {
                         <p className="text-sm font-bold text-slate-800 mt-0.5">/api/v1/...</p>
                     </div>
                 </div>
-                <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                         <Globe size={24} />
                     </div>
@@ -249,7 +252,7 @@ const AppManagement: React.FC = () => {
                         <p className="text-sm font-bold text-slate-800 mt-0.5">Contrôle par endpoint</p>
                     </div>
                 </div>
-                <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
                         <ShieldCheck size={24} />
                     </div>
@@ -260,7 +263,7 @@ const AppManagement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden min-h-[400px]">
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden min-h-[400px]">
                 <div className="p-8 border-b border-slate-50 flex items-center justify-between">
                     <div className="relative w-96">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
@@ -285,7 +288,7 @@ const AppManagement: React.FC = () => {
                         </div>
                     ) : (
                         filteredApps.map(app => (
-                            <div key={app.id} className="group p-6 rounded-[2rem] border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/5 transition-all flex items-center justify-between">
+                            <div key={app.id} className="group p-6 rounded-lg border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-blue-200 hover:shadow-xl hover:shadow-blue-500/5 transition-all flex items-center justify-between">
                                     <div className="flex items-center gap-6">
                                         <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center shadow-sm transition-all ${
                                             app.is_active === 1 
@@ -369,7 +372,7 @@ const AppManagement: React.FC = () => {
             {(isModalOpen || isEditModalOpen) && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-[#0f172a]/80 backdrop-blur-sm" onClick={() => { setIsModalOpen(false); setIsEditModalOpen(false); }}></div>
-                    <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300">
+                    <div className="bg-white w-full max-w-2xl rounded-lg shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300">
                         <div className="px-10 py-8 border-b border-slate-50">
                             <h3 className="text-xl font-black text-slate-900">{isEditModalOpen ? 'Modifier' : 'Nouvelle'} Application</h3>
                             <p className="text-sm font-medium text-slate-500 mt-1">{isEditModalOpen ? 'Mettez à jour les permissions' : 'Générez une clé API sécurisée'}</p>

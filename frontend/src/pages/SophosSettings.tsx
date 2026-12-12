@@ -225,7 +225,7 @@ const SophosSettings: React.FC = () => {
 
       {activeTab === 'config' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <form onSubmit={handleSave} className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
+          <form onSubmit={handleSave} className="lg:col-span-2 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-8 space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2 md:col-span-2">
@@ -267,7 +267,7 @@ const SophosSettings: React.FC = () => {
             </div>
           </form>
 
-          <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-[2.5rem] text-white shadow-xl shadow-blue-500/20 h-fit">
+          <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-lg text-white shadow-xl shadow-blue-500/20 h-fit">
             <ShieldCheck size={32} className="mb-4 text-blue-200" />
             <h3 className="text-xl font-black mb-2">Identifiant API Sophos Central</h3>
             <p className="text-blue-100 text-sm leading-relaxed font-medium">
@@ -285,7 +285,7 @@ const SophosSettings: React.FC = () => {
       )}
 
       {activeTab === 'quarantine' && (
-        <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
           <div className="p-6 border-b border-slate-100 flex flex-wrap items-center gap-3 bg-slate-50/50">
             <select value={days} onChange={e => setDays(parseInt(e.target.value, 10))} className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-sm font-bold">
               <option value={1}>24 heures</option>
@@ -361,7 +361,7 @@ const SophosSettings: React.FC = () => {
       )}
 
       {activeTab === 'delivery' && (
-        <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm p-8 space-y-6">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-8 space-y-6">
           {!settings.is_enabled ? disabledBlock : (
             <>
               <div className="space-y-2">

@@ -1,202 +1,204 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { 
-  Activity, 
-  AlertTriangle, 
-  Clock, 
-  Box,
-  Database,
-  ShieldCheck,
-  Mail,
-  Smartphone,
-  Loader2,
-  ExternalLink,
-  LayoutGrid
+import {
+    Activity, AlertTriangle, Clock, Box, Database, ShieldCheck, Mail, Smartphone, Loader2,
+    ExternalLink, Globe, CalendarDays, LifeBuoy, ShieldAlert, Bot, BarChart3, KeyRound, History
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
+import { Kpi, Panel, fmtAgo, fmtNum, fmtPct, fmtTime } from '../components/Charts';
 
 const API_BASE = `${API_BASE_URL}/api`;
 
-const Dashboard: React.FC = () => {
-    const [stats, setStats] = useState<any>(null);
-    const [proxyLogs, setProxyLogs] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [lastUpdate, setLastUpdate] = useState(new Date());
+const SERVICE_ICONS: Record<string, React.ElementType> = {
+    'Active Directory': ShieldCheck, 'Azure AD': Globe, 'SMTP Mail': Mail, 'Frizbi SMS': Smartphone,
+    'Oracle': Database, 'Office 365': CalendarDays, 'GLPI': LifeBuoy, 'Sophos Central': ShieldAlert,
+    'Intelligence Artificielle': Bot,
+};
 
-    const fetchDashboardData = async () => {
+const STATUS: Record<string, { label: string; cls: string; dot: string }> = {
+    online: { label: 'Actif', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+    degraded: { label: 'Partiel', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+    error: { label: 'Erreur', cls: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
+    offline: { label: 'Inactif', cls: 'bg-slate-100 text-slate-500', dot: 'bg-slate-300' },
+};
+
+const statusCls = (s: number) => s >= 500 ? 'bg-rose-50 text-rose-700' : s >= 400 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700';
+
+const Dashboard: React.FC = () => {
+    const [data, setData] = useState<any>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [lastUpdate, setLastUpdate] = useState(new Date());
+    const [recentCount, setRecentCount] = useState(12);
+
+    const fetchData = async () => {
         try {
-            const [statsRes, logsRes] = await Promise.all([
-                axios.get(`${API_BASE}/dashboard/stats`),
-                axios.get(`${API_BASE}/admin/external/logs?limit=10`) // Only get last 10 for dashboard
-            ]);
-            setStats(statsRes.data);
-            setProxyLogs(logsRes.data.logs || []);
+            const res = await axios.get(`${API_BASE}/admin/usage/dashboard`);
+            setData(res.data);
+            setError(null);
             setLastUpdate(new Date());
-        } catch (err) {
-            console.error('Erreur lors de la récupération des données:', err);
-        } finally {
-            setLoading(false);
+        } catch (err: any) {
+            setError(err.response?.data?.error || err.message);
         }
     };
 
     useEffect(() => {
-        fetchDashboardData();
-        const interval = setInterval(fetchDashboardData, 10000); // Poll every 10s
+        fetchData();
+        const interval = setInterval(fetchData, 15000);
         return () => clearInterval(interval);
     }, []);
 
-    if (loading && !stats) {
+    if (!data) {
         return (
             <div className="flex flex-col items-center justify-center p-20 gap-4">
-                <Loader2 className="animate-spin text-blue-600" size={40} />
-                <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Initialisation du Dashboard...</p>
+                {error ? <p className="text-rose-600 font-bold text-sm">{error}</p> : <Loader2 className="animate-spin text-blue-600" size={32} />}
             </div>
         );
     }
 
-    const statCards = [
-        { label: 'Requêtes / 24h', value: stats?.requests || '0', change: '+12%', color: 'blue', icon: Activity },
-        { label: 'Alertes Système', value: stats?.alerts || '0', change: 'OK', color: stats?.alerts > 0 ? 'rose' : 'emerald', icon: AlertTriangle },
-        { label: 'Latence API', value: stats?.latency || '45ms', change: '-2ms', color: 'emerald', icon: Clock },
-        { label: 'Apps Connectées', value: stats?.apps || '0', change: 'Direct', color: 'amber', icon: Box },
-    ];
+    const k = data.kpis;
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="flex items-end justify-between">
+        <div className="space-y-5 animate-in fade-in duration-300">
+            <div className="flex items-end justify-between gap-4 flex-wrap">
                 <div>
-                    <h2 className="text-3xl font-black text-slate-900">Dashboard Live</h2>
-                    <p className="text-slate-500 mt-2 font-medium flex items-center gap-2">
-                        État de l'architecture APM en temps réel 
-                        <span className="inline-block w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                    <h2 className="text-2xl font-black text-slate-900">Tableau de bord</h2>
+                    <p className="text-slate-500 text-sm font-medium flex items-center gap-2">
+                        Activité de l'API Proxy Manager en temps réel
+                        <span className="inline-block w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                     </p>
                 </div>
-                <div className="text-[10px] font-black text-slate-400 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm uppercase tracking-widest">
-                    Dernière MAJ : {lastUpdate.toLocaleTimeString()}
+                <div className="flex items-center gap-2">
+                    <Link to="/usage" className="text-xs font-black text-white bg-blue-600 hover:bg-blue-700 px-3 py-2 rounded-md flex items-center gap-1.5">
+                        <BarChart3 size={14} /> Analyse des usages
+                    </Link>
+                    <span className="text-[10px] font-black text-slate-400 bg-white px-3 py-2 rounded-md border border-slate-200 uppercase tracking-wider">
+                        MAJ {lastUpdate.toLocaleTimeString('fr-FR')}
+                    </span>
                 </div>
             </div>
 
-            {/* Top Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {statCards.map((stat, i) => (
-                    <div key={i} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm transition-all hover:border-blue-200 hover:shadow-xl group">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className={`p-3 rounded-2xl bg-${stat.color}-50 text-${stat.color}-600 group-hover:scale-110 transition-transform`}>
-                                <stat.icon size={20} />
+            {error && <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-md">Actualisation impossible : {error}</div>}
+
+            {/* KPI */}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                <Kpi label="Requêtes 24 h" value={fmtNum(k.requests_24h)} sub={`${fmtNum(Math.round(k.requests_24h / 24))} / heure en moyenne`} icon={Activity} />
+                <Kpi label="Erreurs 24 h" value={fmtNum(k.errors_24h)} sub={`taux ${fmtPct(k.error_rate_24h)}`} tone={k.error_rate_24h > 0.05 ? 'bad' : k.error_rate_24h > 0.01 ? 'warn' : 'good'} icon={AlertTriangle} />
+                <Kpi label="Temps de réponse" value={k.avg_ms_24h != null ? `${fmtNum(k.avg_ms_24h)} ms` : '—'} sub={k.avg_ms_24h != null ? 'moyenne 24 h' : 'mesuré depuis cette version'} icon={Clock} />
+                <Kpi label="Applis actives 24 h" value={`${k.active_apps_24h} / ${k.apps_total}`} sub={`${k.apps_enabled} clés activées`} icon={Box} />
+                <Kpi label="Requêtes 7 jours" value={fmtNum(k.requests_7d)} sub={`${fmtNum(Math.round(k.requests_7d / 7))} / jour`} icon={BarChart3} />
+                <Kpi label="Historique total" value={fmtNum(k.requests_total)} sub="détaillé + archivé" icon={History} />
+            </div>
+
+            {data.unknown_key_24h > 0 && (
+                <div className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-md flex items-center gap-2">
+                    <KeyRound size={14} /> {fmtNum(data.unknown_key_24h)} appel(s) refusé(s) sur 24 h avec une clé d'API absente, invalide ou désactivée.
+                    <Link to="/usage" className="underline ml-auto">Détail</Link>
+                </div>
+            )}
+
+            {/* Services */}
+            <Panel title="État des services" icon={ShieldCheck} actions={<span className="text-[10px] font-bold text-slate-400">appels 24 h</span>}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {data.services.map((s: any) => {
+                        const Icon = SERVICE_ICONS[s.name] || ShieldCheck;
+                        const st = STATUS[s.status] || STATUS.offline;
+                        return (
+                            <div key={s.name} className="px-3 py-2 rounded-md border border-slate-100 flex items-center gap-3 hover:bg-slate-50" title={s.detail}>
+                                <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${st.cls}`}><Icon size={16} /></div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-bold text-slate-900 truncate">{s.name}</p>
+                                    <p className="text-[10px] text-slate-400 font-medium truncate">{s.type} · {s.detail}</p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                    <span className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full ${st.cls}`}>
+                                        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />{st.label}
+                                    </span>
+                                    <p className="text-[10px] font-bold text-slate-500 mt-0.5">
+                                        {fmtNum(s.calls_24h)}{s.errors_24h ? <span className="text-rose-600"> · {s.errors_24h} err.</span> : null}
+                                    </p>
+                                </div>
                             </div>
-                            <span className={`text-[10px] font-black px-2.5 py-1 rounded-lg bg-${stat.color}-50 text-${stat.color}-600 uppercase tracking-tight`}>
-                                {stat.change}
-                            </span>
-                        </div>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</p>
-                        <h4 className="text-3xl font-black text-slate-900 mt-1">{stat.value}</h4>
-                    </div>
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Services Status */}
-                <div className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="px-8 py-6 border-b border-slate-50 bg-slate-50/50 flex items-center justify-between">
-                        <h3 className="text-lg font-black text-slate-900 flex items-center gap-3">
-                            <ShieldCheck className="text-blue-600" size={24} /> État des Services Proxy
-                        </h3>
-                    </div>
-                    <div className="p-8">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {(stats?.services || []).map((service: any, i: number) => (
-                                <div key={i} className="p-5 rounded-3xl border border-slate-100 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                                    <div className="flex items-center gap-4">
-                                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${service.status === 'online' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
-                                            {service.name.includes('Mail') ? <Mail size={20} /> : 
-                                             service.name.includes('SMS') ? <Smartphone size={20} /> :
-                                             service.type === 'Database' ? <Database size={20} /> : <ShieldCheck size={20} />}
-                                        </div>
-                                        <div>
-                                            <p className="font-bold text-slate-900">{service.name}</p>
-                                            <p className="text-[10px] font-black text-slate-400 uppercase">{service.type}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className={`text-[10px] font-black uppercase px-3 py-1 rounded-full ${service.status === 'online' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
-                                            {service.status === 'online' ? 'On' : 'Off'}
-                                        </span>
-                                        <div className={`w-2 h-2 rounded-full ${service.status === 'online' ? 'bg-emerald-500' : 'bg-rose-500'} ${service.status === 'online' ? 'animate-pulse' : ''}`}></div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+                        );
+                    })}
                 </div>
+            </Panel>
 
-                {/* Flux Proxy Live */}
-                <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                    <div className="px-8 py-6 border-b border-slate-50 bg-slate-50/50 flex items-center justify-between">
-                        <h3 className="text-lg font-black text-slate-900 flex items-center gap-3">
-                            <Activity className="text-blue-600" size={24} /> Flux Proxy Live
-                        </h3>
-                        <Link 
-                            to="/logs" 
-                            className="text-[10px] font-black text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 uppercase tracking-tight"
-                        >
-                            Voir tout <ExternalLink size={12} />
-                        </Link>
-                    </div>
-                    <div className="p-8 flex-1 overflow-y-auto max-h-[400px]">
-                        <div className="space-y-6">
-                            {proxyLogs.length === 0 ? (
-                                <div className="py-10 text-center text-slate-300 font-bold uppercase text-[10px] tracking-widest italic">Aucun flux détecté</div>
-                            ) : proxyLogs.map((log, i) => (
-                                <div key={i} className="flex gap-4 items-start relative pb-6 border-l-2 border-slate-100 pl-6 last:pb-0 last:border-0">
-                                    <div className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-white border-4 ${log.status < 400 ? 'border-emerald-500' : 'border-rose-500'}`}></div>
-                                    <div className="flex-1">
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-sm font-bold text-slate-900">{log.endpoint}</p>
-                                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg ${log.status < 400 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
-                                                {log.status}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <span className="text-[10px] font-black text-slate-400 uppercase">{log.method}</span>
-                                            <span className="text-[10px] text-slate-300">•</span>
-                                            <span className="text-[10px] font-bold text-blue-600 truncate">{log.app_name}</span>
-                                        </div>
-                                        <p className="text-[10px] text-slate-400 font-bold mt-2 uppercase flex items-center gap-1 italic">
-                                            <Clock size={10} /> {new Date(log.timestamp).toLocaleDateString([], { day: '2-digit', month: '2-digit' })} • {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                {/* Dernières requêtes */}
+                <Panel
+                    title="Dernières requêtes" icon={Activity} bodyClassName=""
+                    actions={
+                        <div className="flex items-center gap-2">
+                            <select value={recentCount} onChange={e => setRecentCount(parseInt(e.target.value, 10))} className="text-[10px] font-bold border border-slate-200 rounded px-1.5 py-1 bg-white">
+                                <option value={12}>12</option><option value={25}>25</option>
+                            </select>
+                            <Link to="/logs" className="text-[10px] font-black text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded flex items-center gap-1">
+                                Tous les logs <ExternalLink size={11} />
+                            </Link>
                         </div>
+                    }
+                >
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                            <thead className="text-[10px] uppercase text-slate-400 font-black bg-slate-50/60">
+                                <tr><th className="text-left px-3 py-2">Heure</th><th className="text-left px-2">Application</th><th className="text-left px-2">Requête</th><th className="px-2">Statut</th><th className="text-right px-3">Durée</th></tr>
+                            </thead>
+                            <tbody>
+                                {data.recent.slice(0, recentCount).map((l: any) => (
+                                    <tr key={l.id} className="border-t border-slate-50 hover:bg-slate-50">
+                                        <td className="px-3 py-1.5 text-slate-500 font-mono whitespace-nowrap">{fmtTime(l.timestamp)}</td>
+                                        <td className="px-2 font-bold text-blue-700 truncate max-w-[130px]">
+                                            {l.app_id ? <Link to={`/usage?app=${l.app_id}`} className="hover:underline">{l.app_name || `#${l.app_id}`}</Link> : <span className="text-amber-600">clé inconnue</span>}
+                                        </td>
+                                        <td className="px-2 truncate max-w-[260px]" title={l.endpoint}>
+                                            <span className="font-black text-slate-400 mr-1">{l.method}</span>
+                                            <span className="text-slate-800 font-medium">{String(l.endpoint).replace(/^\/api\/v1/, '')}</span>
+                                        </td>
+                                        <td className="px-2 text-center"><span className={`font-black px-1.5 py-0.5 rounded ${statusCls(l.status)}`}>{l.status}</span></td>
+                                        <td className="px-3 text-right text-slate-500 whitespace-nowrap">{l.duration_ms != null ? `${fmtNum(l.duration_ms)} ms` : '—'}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
-                </div>
-            </div>
+                </Panel>
 
-            {/* Info Box */}
-            <div className="bg-dsihub-navy p-10 rounded-[2.5rem] text-white overflow-hidden relative group">
-                <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
-                <div className="relative z-10 flex flex-col md:flex-row items-center gap-10">
-                    <div className="w-24 h-24 bg-white/10 rounded-3xl flex items-center justify-center shrink-0 backdrop-blur-md border border-white/10 group-hover:rotate-12 transition-transform duration-500">
-                        <LayoutGrid size={48} className="text-blue-400" />
+                {/* Applications connectées */}
+                <Panel
+                    title={`Applications connectées (${data.apps.length})`} icon={Box} bodyClassName=""
+                    actions={<Link to="/apps" className="text-[10px] font-black text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded flex items-center gap-1">Gérer <ExternalLink size={11} /></Link>}
+                >
+                    <div className="overflow-auto max-h-[460px]">
+                        <table className="w-full text-xs">
+                            <thead className="text-[10px] uppercase text-slate-400 font-black bg-slate-50 sticky top-0">
+                                <tr><th className="text-left px-3 py-2">Application</th><th className="text-right px-2">24 h</th><th className="text-right px-2">7 j</th><th className="text-left px-2">Dernier appel</th><th className="text-left px-3">Droits</th></tr>
+                            </thead>
+                            <tbody>
+                                {data.apps.map((a: any) => (
+                                    <tr key={a.id} className={`border-t border-slate-50 hover:bg-slate-50 ${a.is_active ? '' : 'opacity-50'}`}>
+                                        <td className="px-3 py-1.5">
+                                            <Link to={`/usage?app=${a.id}`} className="font-bold text-slate-900 hover:text-blue-700 flex items-center gap-1.5">
+                                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${!a.is_active ? 'bg-slate-300' : a.calls_24h ? 'bg-emerald-500' : a.calls_7d ? 'bg-amber-400' : 'bg-slate-300'}`} />
+                                                {a.name}
+                                            </Link>
+                                        </td>
+                                        <td className="px-2 text-right font-black text-slate-900">
+                                            {fmtNum(a.calls_24h)}{a.errors_24h ? <span className="text-rose-600 font-bold"> ({a.errors_24h})</span> : null}
+                                        </td>
+                                        <td className="px-2 text-right text-slate-600">{fmtNum(a.calls_7d)}</td>
+                                        <td className="px-2 text-slate-500 whitespace-nowrap">{fmtAgo(a.last_call)}</td>
+                                        <td className="px-3 whitespace-nowrap">
+                                            {!a.is_active ? <span className="text-[10px] font-black text-slate-400">désactivée</span>
+                                                : a.all_access ? <span className="text-[10px] font-black text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">accès total</span>
+                                                : <span className="text-[10px] font-bold text-slate-500">{a.granted_count} fonction(s)</span>}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
-                    <div className="flex-1">
-                        <h3 className="text-2xl font-black mb-3">Monitoring Centralisé APM</h3>
-                        <p className="text-slate-400 font-medium text-sm leading-relaxed max-w-2xl">
-                            Cette console vous permet de superviser l'ensemble des flux de données passant par le proxy APM. 
-                            Tous les services sont interrogés dynamiquement pour garantir une vision précise de la disponibilité de votre architecture.
-                        </p>
-                    </div>
-                    <div className="bg-white p-6 rounded-[2rem] text-slate-900 border border-white shrink-0 min-w-[200px]">
-                        <p className="text-[10px] font-black uppercase opacity-50 tracking-widest mb-1">Architecture</p>
-                        <p className="text-xl font-black flex items-center gap-2 text-dsihub-red underline decoration-4 decoration-blue-500/20 underline-offset-4">HYB-GRID 2.0</p>
-                        <div className="flex items-center gap-1 mt-4">
-                            {[1,1,1,1,0].map((active, i) => (
-                                <div key={i} className={`h-1.5 rounded-full ${active ? 'w-4 bg-emerald-500' : 'w-2 bg-slate-200'}`}></div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+                </Panel>
             </div>
         </div>
     );

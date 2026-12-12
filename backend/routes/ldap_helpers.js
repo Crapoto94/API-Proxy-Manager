@@ -75,7 +75,23 @@ function decodeEntryAttrs(obj) {
     return obj;
 }
 
+/**
+ * Filtre LDAP de recherche du compte à authentifier.
+ * Accepte l'identifiant AD nu (« machevalier ») OU l'adresse mail complète
+ * (« machevalier@ivry94.fr ») : dans ce cas on cherche sur userPrincipalName,
+ * mail, ou sAMAccountName = partie locale (avant le @).
+ */
+function buildLoginFilter(identifier) {
+    const id = String(identifier || '').trim();
+    const at = id.lastIndexOf('@');
+    if (at <= 0) return `(sAMAccountName=${escapeLDAPFilter(id)})`;
+    const full = escapeLDAPFilter(id);
+    const local = escapeLDAPFilter(id.slice(0, at));
+    return `(&(objectCategory=person)(objectClass=user)(|(userPrincipalName=${full})(mail=${full})(sAMAccountName=${local})))`;
+}
+
 module.exports = {
+    buildLoginFilter,
     escapeLDAPFilter,
     fuzzyAccentLDAPValue,
     decodeLDAPString,

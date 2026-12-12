@@ -5,6 +5,17 @@
 @theme {
   --color-dsihub-red: #E30613;
   --color-dsihub-navy: #003366;
+
+  /* Arrondis volontairement discrets sur toute la console (cadres, cartes,
+     boutons) : les valeurs Tailwind par défaut (jusqu'à 1.5rem) faisaient des
+     blocs trop « bulles ». rounded-full reste réservé aux pastilles et points. */
+  --radius-sm: 0.125rem;
+  --radius: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.3125rem;
+  --radius-2xl: 0.375rem;
+  --radius-3xl: 0.375rem;
 }
 
 @layer base {

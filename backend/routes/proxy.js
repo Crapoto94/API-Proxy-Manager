@@ -2,9 +2,10 @@ const express = require('express');
 const axios = require('axios');
 const crypto = require('crypto');
 const multer = require('multer');
-const { fuzzyAccentLDAPValue, decodeEntryAttrs, decodeLDAPString } = require('./ldap_helpers');
+const { fuzzyAccentLDAPValue, decodeEntryAttrs, decodeLDAPString, buildLoginFilter } = require('./ldap_helpers');
 const { prepareAttachments } = require('./ai-attachments');
 const sophos = require('./sophos');
+const { permissionForRequest } = require('../permissions');
 
 /**
  * @openapi
@@ -91,6 +92,7 @@ module.exports = (app, db, authenticateAdmin) => {
     // --- Middleware: Global Proxy Logger (External APIs only) ---
     const proxyLogger = async (req, res, next) => {
         const originalJson = res.json;
+        const startedAt = Date.now();
 
         res.json = function(data) {
             const status = res.statusCode;
@@ -101,7 +103,7 @@ module.exports = (app, db, authenticateAdmin) => {
 
             // Log for external proxy routes
             db.run(
-                'INSERT INTO proxy_logs (app_id, endpoint, method, query_params, payload, status, response_payload) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO proxy_logs (app_id, endpoint, method, query_params, payload, status, response_payload, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [
                     appEntry ? appEntry.id : null,
                     req.originalUrl || req.path,
@@ -109,7 +111,8 @@ module.exports = (app, db, authenticateAdmin) => {
                     maskSensitiveData(req.query || {}),
                     safeBody,
                     status,
-                    safeResponse
+                    safeResponse,
+                    Date.now() - startedAt
                 ]
             ).catch(e => console.error('[PROXY LOG ERROR]:', e.message));
 
@@ -147,26 +150,9 @@ module.exports = (app, db, authenticateAdmin) => {
 
             // --- Granular Route Authorization ---
             const path = req.path;
-            let requiredPermission = null;
-
-            if (path.startsWith('/sms/')) requiredPermission = 'sms_send';
-            else if (path.startsWith('/mail/')) requiredPermission = 'mail_send';
-            else if (path.startsWith('/ad/search')) requiredPermission = 'ad_search';
-            else if (path.startsWith('/ad/user')) requiredPermission = 'ad_read';
-            else if (path.startsWith('/ad/authenticate')) requiredPermission = 'ad_auth';
-            else if (path.startsWith('/azure/search')) requiredPermission = 'azure_search';
-            else if (path.startsWith('/azure/user')) requiredPermission = 'azure_read';
-            else if (path.startsWith('/oracle/query')) requiredPermission = 'oracle_query';
-            else if (path.startsWith('/oracle/sync')) requiredPermission = 'oracle_sync';
-            else if (path.startsWith('/o365/messages')) requiredPermission = req.method === 'GET' ? 'o365_read' : 'o365_manage';
-            else if (path.startsWith('/o365/synced-messages')) requiredPermission = 'o365_read';
-            else if (path.startsWith('/o365/harvest')) requiredPermission = 'o365_harvest';
-            else if (path.startsWith('/o365/calendar')) requiredPermission = 'o365_calendar';
-            else if (path.startsWith('/glpi/')) requiredPermission = 'glpi_read';
-            else if (path.startsWith('/ai/query')) requiredPermission = 'ai_query';
-            else if (path.startsWith('/ai/transcribe')) requiredPermission = 'ai_transcribe';
-            else if (path.startsWith('/ai/models')) requiredPermission = 'ai_read';
-            else if (path.startsWith('/sophos/')) requiredPermission = sophos.sophosPermission(req.method, path);
+            // Correspondance route → permission : voir permissions.js (catalogue commun
+            // avec les statistiques d'usage).
+            const requiredPermission = permissionForRequest(req.method, path);
 
             const authorizedRoutes = JSON.parse(appEntry.authorized_routes || '["*"]');
             
@@ -1176,6 +1162,7 @@ module.exports = (app, db, authenticateAdmin) => {
      *             properties:
      *               username:
      *                 type: string
+     *                 description: Identifiant AD (ex. machevalier) ou adresse mail complète (ex. machevalier@ivry94.fr)
      *               password:
      *                 type: string
      *     responses:
@@ -1192,12 +1179,14 @@ module.exports = (app, db, authenticateAdmin) => {
         client.bind(config.bind_dn, config.bind_password, (err) => {
             if (err) { client.destroy(); return res.status(500).json({ error: err.message }); }
             
-            const safeUser = escapeLDAPSearchFilter(username);
+            // Accepte l'identifiant AD nu (« machevalier ») ou l'adresse mail complète
+            // (« machevalier@ivry94.fr ») : voir buildLoginFilter (ldap_helpers.js).
+            const loginFilter = buildLoginFilter(username);
             console.log(`[PROXY AD] Authenticating user: ${username}`);
             
             let responseSent = false;
 
-            client.search(config.base_dn, { filter: `(sAMAccountName=${safeUser})`, scope: 'sub' }, (err, searchRes) => {
+            client.search(config.base_dn, { filter: loginFilter, scope: 'sub' }, (err, searchRes) => {
                 if (err) {
                     console.error(`[PROXY AD] Search initiation error for ${username}:`, err.message);
                     client.destroy();
@@ -1209,7 +1198,9 @@ module.exports = (app, db, authenticateAdmin) => {
                 }
 
                 let userDn = null;
+                let entryCount = 0;
                 searchRes.on('searchEntry', (entry) => {
+                    entryCount++;
                     userDn = entry.pojo ? entry.pojo.objectName : (entry.objectName || entry.dn);
                     // Décode le DN s'il est échappé RFC4514 (accents, ex. "\c3\89" -> "É") —
                     // sinon le bind ci-dessous échoue en "Invalid credentials" pour les DN
@@ -1230,6 +1221,16 @@ module.exports = (app, db, authenticateAdmin) => {
                         return;
                     }
                     
+                    if (entryCount > 1) {
+                        console.warn(`[PROXY AD] Ambiguous identifier (${entryCount} accounts): ${username}`);
+                        client.destroy();
+                        if (!responseSent) {
+                            responseSent = true;
+                            res.status(401).json({ error: 'Ambiguous identifier' });
+                        }
+                        return;
+                    }
+
                     console.log(`[PROXY AD] Binding user DN: ${userDn}`);
                     // Force String to avoid "stringToWrite must be a string" error
                     client.bind(String(userDn), String(password || ''), (bindErr) => {
@@ -1799,7 +1800,7 @@ ${texte}` : String(prompt);
 
     adminRouter.get('/apps/:id/logs', authenticateAdmin, async (req, res) => {
         const logs = await db.all(
-            'SELECT * FROM proxy_logs WHERE app_id = ? ORDER BY timestamp DESC LIMIT 100',
+            'SELECT * FROM proxy_logs WHERE app_id = ? ORDER BY id DESC LIMIT 100',
             [req.params.id]
         );
         res.json(logs);
@@ -1829,18 +1830,24 @@ ${texte}` : String(prompt);
             params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
         }
         if (start_date) {
-            query += ' AND datetime(pl.timestamp) >= datetime(?)';
+            // datetime() seulement sur le paramètre (« 2026-12-01T10:00 » →
+            // « 2026-12-01 10:00:00 ») : appliqué à la colonne, il empêchait l'index.
+            query += ' AND pl.timestamp >= datetime(?)';
             params.push(start_date);
         }
         if (end_date) {
-            query += ' AND datetime(pl.timestamp) <= datetime(?)';
+            query += ' AND pl.timestamp <= datetime(?)';
             params.push(end_date);
         }
 
         try {
-            const count = await db.get(`SELECT COUNT(*) as total FROM (${query})`, params);
+            // Comptage sur les seuls id : évite de faire lire payload/response_payload.
+            const countQuery = query.replace('SELECT pl.*, ea.name as app_name', 'SELECT pl.id');
+            const count = await db.get(`SELECT COUNT(*) as total FROM (${countQuery})`, params);
             
-            query += ' ORDER BY pl.timestamp DESC LIMIT ? OFFSET ?';
+            // Tri par id (croissant avec le temps, indexé par la clé primaire) : le tri
+            // par timestamp sans index relisait toute la table (~18 s en prod).
+            query += ' ORDER BY pl.id DESC LIMIT ? OFFSET ?';
             params.push(parseInt(limit) || 50, parseInt(offset) || 0);
 
             const logs = await db.all(query, params);

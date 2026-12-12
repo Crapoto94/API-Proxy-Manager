@@ -354,7 +354,10 @@ async function startServer() {
     // Dashboard Stats API
     app.get('/api/dashboard/stats', authenticateAdmin, async (req, res) => {
         try {
-            const logStats = await db.get('SELECT COUNT(*) as c FROM proxy_logs');
+            // Journaux détaillés + journaux anciens agrégés (proxy_logs_daily).
+            const logStats = await db.get(
+                'SELECT (SELECT COUNT(*) FROM proxy_logs) + (SELECT COALESCE(SUM(total), 0) FROM proxy_logs_daily) as c'
+            );
             const appCount = await db.get('SELECT COUNT(*) as c FROM external_apps');
             
             const stats = {
@@ -395,10 +398,14 @@ async function startServer() {
     require('./routes/proxy')(app, db, authenticateAdmin);
     require('./routes/o365')(app, db, authenticateAdmin);
     require('./routes/sophos')(app, db, authenticateAdmin);
+    require('./routes/usage')(app, db, authenticateAdmin);
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);
     });
+
+    // --- Compactage des journaux proxy_logs (voir log_maintenance.js) ---
+    require('./log_maintenance').scheduleLogMaintenance(db);
 
     // --- AI health check scheduler ---
     // Teste rapidement tous les modèles IA configurés toutes les heures (comme demandé),

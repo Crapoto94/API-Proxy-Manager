@@ -17,7 +17,8 @@ import {
   Bell,
   Menu,
   Bot,
-  ShieldAlert
+  ShieldAlert,
+  BarChart3
 } from 'lucide-react';
 import { API_BASE_URL, setApiBaseUrl } from './config';
 
@@ -68,6 +69,7 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           {hasPermission('/') && <SidebarLink to="/" icon={LayoutDashboard}>Dashboard</SidebarLink>}
           {hasPermission('/mail-settings') && <SidebarLink to="/mail-settings" icon={Settings}>Mails SMTP</SidebarLink>}
           {hasPermission('/frizbi-settings') && <SidebarLink to="/frizbi-settings" icon={MessageSquare}>SMS Frizbi</SidebarLink>}
+          {hasPermission('/usage') && <SidebarLink to="/usage" icon={BarChart3}>Analyse des usages</SidebarLink>}
           {hasPermission('/logs') && <SidebarLink to="/logs" icon={ScrollText}>Logs Proxy</SidebarLink>}
           {hasPermission('/directory') && <SidebarLink to="/directory" icon={ShieldCheck}>Annuaire AD</SidebarLink>}
           {hasPermission('/o365') && <SidebarLink to="/o365" icon={Mail}>Messagerie O365</SidebarLink>}
@@ -181,6 +183,7 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
 };
 
 import Dashboard from './pages/Dashboard';
+import UsageAnalytics from './pages/UsageAnalytics';
 import MailSettings from './pages/MailSettings';
 import FrizbiSettings from './pages/FrizbiSettings';
 import AdminSQL from './pages/AdminSQL';
@@ -234,6 +237,7 @@ const App = () => {
           <Route path="/" element={<Dashboard />} />
           <Route path="/mail-settings" element={<MailSettings />} />
           <Route path="/frizbi-settings" element={<FrizbiSettings />} />
+          <Route path="/usage" element={<UsageAnalytics />} />
           <Route path="/logs" element={<ProxyLogs />} />
           <Route path="/directory" element={<DirectorySettings />} />
           <Route path="/database" element={<OracleSettings />} />
