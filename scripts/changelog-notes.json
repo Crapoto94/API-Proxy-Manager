@@ -367,5 +367,14 @@
       "Une fois accordée, l'application récupère sa clé seule, une seule fois ; ses contacts sont prévenus par mail de la décision",
       "Validation possible par un opérateur sur le serveur (script), tracée au journal d'administration ; clés temporaires (date d'expiration) acceptées à la validation"
     ]
+  },
+  "pending": {
+    "version": "2.4.1",
+    "title": "Validation des demandes de clés : nom de clé au choix",
+    "summary": [
+      "Le script opérateur accepte --name pour donner un autre nom à la clé accordée",
+      "Une demande dont le nom de clé existe déjà est refusée avec un message clair au lieu d'une erreur technique"
+    ],
+    "base": "252d737"
   }
 }
