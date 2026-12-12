@@ -376,7 +376,7 @@
       "Une demande dont le nom de clé existe déjà est refusée avec un message clair au lieu d'une erreur technique"
     ]
   },
-  "pending": {
+  "10673ef": {
     "version": "2.5.0",
     "title": "Services du DSIHUB délivrés par l'API Ville",
     "summary": [
@@ -384,7 +384,6 @@
       "Un droit par service du DSIHUB sur chaque clé (groupe « DSIHUB » dans Clés API et au guichet) : sans le droit du service visé, refus avant tout appel au DSIHUB",
       "Lecture seule ; chemins détournés refusés ; la clé du DSIHUB reste dans l'APM, chiffrée",
       "Page « Services du DSIHUB » : adresse, clé, test de connexion et liste des droits ; DSIHUB ajouté à la page architecture"
-    ],
-    "base": "74159d0"
+    ]
   }
 }

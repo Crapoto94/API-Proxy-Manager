@@ -1,11 +1,11 @@
 {
   "current": "2.5.0",
-  "generated_at": "2026-12-12T16:10:26.096Z",
+  "generated_at": "2026-12-12T16:10:34.018Z",
   "releases": [
     {
       "version": "2.5.0",
-      "date": "2026-12-12T16:10:26.095Z",
-      "commit": null,
+      "date": "2026-12-12T17:10:29+01:00",
+      "commit": "10673ef",
       "title": "Services du DSIHUB délivrés par l'API Ville",
       "summary": [
         "Nouvelle route GET /api/v1/dsihub/<service>/… : une application lit les données du DSIHUB (tickets, parc, télécom, contrats, projets, finances, RH…) avec sa seule clé APM",
