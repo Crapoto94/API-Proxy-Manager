@@ -518,6 +518,7 @@ async function startServer() {
     await require('./monthly_report').setupMonthlyReport(app, db, authenticateAdmin);
     require('./key_sheet')(app, db, authenticateAdmin);
     await require('./key_requests')(app, db, { authenticateJWT, authenticateAdmin });
+    require('./version').setup(app, { authenticateJWT });
     // Haute disponibilité : en dernier, une fois toutes les tables créées (déclencheurs de capture).
     await require('./cluster').setup(app, db, { authenticateAdmin });
 

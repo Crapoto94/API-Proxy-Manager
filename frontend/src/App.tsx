@@ -26,6 +26,7 @@ import {
   Inbox,
   ServerCrash
 } from 'lucide-react';
+import Changelog from './pages/Changelog';
 import { useActiveBackend, getBackends, getPrimaryBackend } from './failover';
 
 const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, children: React.ReactNode }) => {
@@ -51,6 +52,7 @@ const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, chil
 /** Bas du menu : backends actifs (principal et secours), leur état et celui qu'utilise la console. */
 const BackendsStatus: React.FC = () => {
   const { active } = useActiveBackend();
+  const [version, setVersion] = useState<string | null>(null);
   const [nodes, setNodes] = useState<{ id: string; name: string; priority: number; up: boolean; enabled: boolean }[] | null>(null);
   useEffect(() => {
     let stop = false;
@@ -58,6 +60,7 @@ const BackendsStatus: React.FC = () => {
       .then(r => { if (!stop) setNodes((r.data?.nodes || []).filter((n: any) => n.enabled !== false && n.enabled !== 0).sort((a: any, b: any) => a.priority - b.priority).map((n: any) => ({ ...n, up: !!n.up }))); })
       .catch(() => { if (!stop) setNodes(null); });
     load(); const t = setInterval(load, 30000);
+    axios.get(`${getPrimaryBackend().base}/api/version`, { timeout: 5000 }).then(r => { if (!stop) setVersion(r.data?.version || null); }).catch(() => {});
     return () => { stop = true; clearInterval(t); };
   }, []);
   const list = nodes || getBackends().map((b, i) => ({ id: b.id, name: b.name, priority: i + 1, up: b.id === active.id, enabled: true }));
@@ -80,6 +83,7 @@ const BackendsStatus: React.FC = () => {
           </div>
         ))}
       </div>
+      {version && <Link to="/changelog" className="pl-4 text-[10px] font-bold text-slate-500 hover:text-blue-400" title="Historique des versions">Version v{version} · historique</Link>}
     </div>
   );
 };
@@ -278,6 +282,7 @@ const App = () => {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/architecture" element={<ArchitecturePage />} />
           <Route path="/account" element={<AccountPage user={user} />} />
+          <Route path="/changelog" element={<Changelog />} />
           <Route path="/audit" element={<AdminAuditPage />} />
           <Route path="/logs" element={<ProxyLogs />} />
           <Route path="/directory" element={<DirectorySettings />} />

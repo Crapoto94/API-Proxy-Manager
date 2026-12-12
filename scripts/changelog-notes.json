@@ -1,0 +1,345 @@
+{
+  "_doc": "Synthèse rédigée de chaque push (clé = commit poussé, abrégé). Utilisé par scripts/changelog.js pour produire backend/changelog.json. Version : feat → mineure, fix/perf → correctif, refonte → majeure.",
+  "67619f1": {
+    "version": "1.0.0",
+    "title": "Version initiale de l'APM",
+    "summary": [
+      "Proxy d'API pour les applications de la Ville : clés d'API, liste blanche d'adresses IP (« trust proxies »)",
+      "Services exposés : Office 365 (lecture de boîte), GLPI, Active Directory, Azure AD, Oracle",
+      "Console d'administration avec adresse du backend configurable",
+      "Scripts de déploiement Proxmox et Docker Compose"
+    ]
+  },
+  "a140342": {
+    "version": "1.1.0",
+    "title": "Mails Brevo/SMTP et recherche dans l'annuaire",
+    "summary": [
+      "Configuration séparée Brevo (API) et SMTP, modèle de mail élégant avec éditeur HTML",
+      "API de recherche AD et Azure AD : recherche partielle, multi-termes (NOM PRÉNOM), licences",
+      "Corrections de la documentation Swagger et de l'enregistrement des paramètres Oracle"
+    ]
+  },
+  "96aa3be": {
+    "version": "1.2.0",
+    "title": "Pièces jointes dans les mails",
+    "summary": [
+      "Envoi de pièces jointes par l'API mail",
+      "Connexion AD corrigée pour les mots de passe à caractères spéciaux"
+    ]
+  },
+  "4d2f377": {
+    "version": "1.2.1",
+    "title": "Stabilisation",
+    "summary": [
+      "Ajustements de mise en production"
+    ]
+  },
+  "614c056": {
+    "version": "1.2.2",
+    "title": "Stabilisation",
+    "summary": [
+      "Ajustements de mise en production (suite)"
+    ]
+  },
+  "8b79fc7": {
+    "version": "1.2.3",
+    "title": "Mails plus robustes",
+    "summary": [
+      "Modèle de mail plus robuste, expéditeur correctement repris",
+      "Exemples Swagger filtrés des valeurs fictives"
+    ]
+  },
+  "4d92214": {
+    "version": "1.3.0",
+    "title": "Recherche AD élargie",
+    "summary": [
+      "Critères de recherche dans l'annuaire élargis et lecture des attributs plus fiable"
+    ]
+  },
+  "66627b5": {
+    "version": "1.3.1",
+    "title": "Pièces jointes jusqu'à 5 Mo",
+    "summary": [
+      "Taille maximale d'une pièce jointe portée à 5 Mo"
+    ]
+  },
+  "c8d4267": {
+    "version": "1.3.2",
+    "title": "Nouveau logo",
+    "summary": [
+      "Logo de la Ville mis à jour dans les mails"
+    ]
+  },
+  "a8341ed": {
+    "version": "1.3.3",
+    "title": "Connexion AD et accents",
+    "summary": [
+      "Connexion des comptes à accents corrigée (401 « Invalid Credentials »)",
+      "Connexion alignée sur AppDSI : comptes existants, sans compte local",
+      "Recherche AD insensible aux accents"
+    ]
+  },
+  "e3c41e3": {
+    "version": "1.4.0",
+    "title": "API d'intelligence artificielle",
+    "summary": [
+      "Nouvelle API d'interrogation IA (Groq, NVIDIA, Ollama)",
+      "Test automatique des modèles toutes les heures"
+    ]
+  },
+  "7b00b01": {
+    "version": "1.4.1",
+    "title": "Choix du modèle IA",
+    "summary": [
+      "Modèle IA sélectionnable par son identifiant technique ou son nom"
+    ]
+  },
+  "bad5ee1": {
+    "version": "1.5.0",
+    "title": "Délai IA configurable",
+    "summary": [
+      "Délai d'attente des requêtes IA réglable"
+    ]
+  },
+  "55a1ef4": {
+    "version": "1.6.0",
+    "title": "Longueur des réponses IA configurable",
+    "summary": [
+      "Nombre maximal de tokens réglable (au lieu de 4000 fixes)"
+    ]
+  },
+  "d7d6f87": {
+    "version": "1.7.0",
+    "title": "IA asynchrone",
+    "summary": [
+      "Interrogation asynchrone avec suivi de la progression en temps réel"
+    ]
+  },
+  "7f12f2f": {
+    "version": "1.7.1",
+    "title": "Backend plus résistant",
+    "summary": [
+      "Filet de sécurité : une erreur non gérée n'arrête plus le serveur"
+    ]
+  },
+  "3bc5026": {
+    "version": "1.8.0",
+    "title": "Texte IA en direct",
+    "summary": [
+      "Le texte partiel est visible pendant la génération"
+    ]
+  },
+  "8a67c59": {
+    "version": "1.8.1",
+    "title": "Test de santé IA",
+    "summary": [
+      "Les modèles lents à démarrer (Ollama, NVIDIA) ne sont plus déclarés en panne à tort"
+    ]
+  },
+  "5a87ba5": {
+    "version": "1.9.0",
+    "title": "Catalogue des modèles",
+    "summary": [
+      "Liste des modèles disponibles chez le fournisseur lors de la création"
+    ]
+  },
+  "8c31aff": {
+    "version": "1.10.0",
+    "title": "IA locales et SMS",
+    "summary": [
+      "Deux IA locales : vLLM (Qwen3-Omni multimodal) et transcription Faster-Whisper",
+      "API SMS Frizbi exposée, émetteur personnalisé activé par défaut"
+    ]
+  },
+  "5f89f8e": {
+    "version": "1.11.0",
+    "title": "Copie et copie cachée",
+    "summary": [
+      "Mails : cc, cci et plusieurs destinataires"
+    ]
+  },
+  "54a6ec0": {
+    "version": "1.12.0",
+    "title": "Boîte Office 365 enrichie",
+    "summary": [
+      "Pièces jointes, lu / non lu et suppression de messages via le proxy"
+    ]
+  },
+  "be7d82f": {
+    "version": "1.13.0",
+    "title": "Documents envoyés à l'IA",
+    "summary": [
+      "Images et PDF joints aux requêtes IA",
+      "Liste blanche de fournisseurs par requête"
+    ]
+  },
+  "5e77312": {
+    "version": "1.13.1",
+    "title": "PDF plus longs",
+    "summary": [
+      "Jusqu'à 40 pages de PDF par requête IA (au lieu de 8)"
+    ]
+  },
+  "73d8184": {
+    "version": "1.14.0",
+    "title": "Réglages IA par requête",
+    "summary": [
+      "max_tokens et température réglables à chaque requête"
+    ]
+  },
+  "0f14d50": {
+    "version": "1.14.1",
+    "title": "PDF plus rapides",
+    "summary": [
+      "Modes de lecture PDF (auto, complet, rapide, texte), images allégées"
+    ]
+  },
+  "793719b": {
+    "version": "1.15.0",
+    "title": "Agenda Office 365",
+    "summary": [
+      "Création et suppression d'événements d'agenda, permission dédiée"
+    ]
+  },
+  "938cc5b": {
+    "version": "1.15.1",
+    "title": "Agenda via Azure AD",
+    "summary": [
+      "Les routes d'agenda passent par l'application Azure AD, comme dans AppDSI"
+    ]
+  },
+  "6177df1": {
+    "version": "1.16.0",
+    "title": "Lecture de l'agenda",
+    "summary": [
+      "Liste des événements d'une période"
+    ]
+  },
+  "7f3cc3e": {
+    "version": "1.17.0",
+    "title": "Sophos Central",
+    "summary": [
+      "Accès à l'antispam Sophos (quarantaine, délivrance) et aux requêtes XDR"
+    ]
+  },
+  "294f143": {
+    "version": "1.18.0",
+    "title": "Analyse des usages",
+    "summary": [
+      "Usage détaillé par clé d'API et par service",
+      "Tableau de bord refait",
+      "Base indexée et journaux compactés (plus rapide)"
+    ]
+  },
+  "986f7b7": {
+    "version": "1.18.1",
+    "title": "Sécurité de la connexion",
+    "summary": [
+      "Clé de signature des sessions générée et non plus écrite dans le code",
+      "Le compte admin n'est plus réinitialisé au démarrage"
+    ]
+  },
+  "9ec31d7": {
+    "version": "1.18.2",
+    "title": "Déconnexion et comptage IA",
+    "summary": [
+      "Déconnexion automatique quand la session est refusée",
+      "Appels IA de contrôle comptés à part"
+    ]
+  },
+  "170448b": {
+    "version": "1.19.0",
+    "title": "API Nova, calendrier, clés",
+    "summary": [
+      "Relais vers les API Nova (Oracle) par l'APM",
+      "Calendrier de la mairie : jours fériés, vacances, fermetures",
+      "Page Clés API refaite et alertes mail sur les clés"
+    ]
+  },
+  "7f4d51c": {
+    "version": "1.19.1",
+    "title": "Client de test",
+    "summary": [
+      "Client de test : budgets de l'exercice en cours"
+    ]
+  },
+  "ab7c8be": {
+    "version": "1.20.0",
+    "title": "Double authentification et traçabilité",
+    "summary": [
+      "Double authentification facultative",
+      "Journal d'administration des actions",
+      "Page Architecture & flux"
+    ]
+  },
+  "0570280": {
+    "version": "1.20.1",
+    "title": "Console sur téléphone",
+    "summary": [
+      "L'API passe par la même adresse que la console : la connexion fonctionne depuis un téléphone"
+    ]
+  },
+  "e224703": {
+    "version": "1.21.0",
+    "title": "Version smartphone",
+    "summary": [
+      "Console utilisable sur smartphone (menu, pages, tableaux)"
+    ]
+  },
+  "d608ed0": {
+    "version": "1.22.0",
+    "title": "Clés sécurisées et sauvegardes",
+    "summary": [
+      "Clés d'API stockées hachées, avec propriétaire, limites et rotation",
+      "Droits fins sur les API Nova",
+      "Sauvegarde quotidienne de la base",
+      "Désactivation automatique des clés inutilisées 30 jours, protection de la connexion AD"
+    ]
+  },
+  "f15181d": {
+    "version": "1.23.0",
+    "title": "Page Utilisateurs refaite",
+    "summary": [
+      "Gestion des comptes et des rôles lisible sur ordinateur et smartphone",
+      "Désactivation d'un compte sans le supprimer"
+    ]
+  },
+  "9335f03": {
+    "version": "1.24.0",
+    "title": "Anomalies et rapport mensuel",
+    "summary": [
+      "Alertes automatiques : taux d'erreur, pic d'appels, limites atteintes, clés invalides, silence",
+      "Rapport d'usage envoyé le 1er de chaque mois"
+    ]
+  },
+  "dcf520d": {
+    "version": "1.25.0",
+    "title": "Fiche clé et demandes de clés",
+    "summary": [
+      "Fiche imprimable par clé d'API",
+      "Demandes de clés en libre-service, validées par un administrateur",
+      "Tableau de bord adapté au smartphone"
+    ]
+  },
+  "6e17b8f": {
+    "version": "2.0.0",
+    "title": "Haute disponibilité",
+    "summary": [
+      "Deux backends synchronisés en quasi temps réel : si le principal tombe, la console bascule sur le secours",
+      "Base découpée en deux : données opérationnelles et journaux",
+      "Alertes de panne et de rétablissement, onglet « Haute disponibilité » dans Sécurité",
+      "Pages Logs Proxy, SQL, O365, Sophos, Annuaire, Sécurité, IA, Oracle, Mails, Frizbi refaites",
+      "Architecture : appels de contrôle IA exclus et appels attribués au fournisseur réel"
+    ]
+  },
+  "pending": {
+    "version": "2.1.0",
+    "title": "Version et historique des pushs",
+    "summary": [
+      "Numéro de version affiché dans la console et sur chaque backend",
+      "Page « Historique des versions » : une synthèse par push sur le dépôt, avec ses commits",
+      "Backends actifs (principal et secours) affichés en bas du menu, avec celui qu'utilise la console"
+    ],
+    "base": "6e17b8f"
+  }
+}

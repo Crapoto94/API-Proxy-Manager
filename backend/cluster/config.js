@@ -40,13 +40,7 @@ function tokenOk(given) {
     return crypto.timingSafeEqual(a, b);
 }
 
-let pkgVersion = null;
-function version() {
-    if (process.env.APP_VERSION) return process.env.APP_VERSION;
-    if (pkgVersion === null) {
-        try { pkgVersion = require('../package.json').version || '1.0.0'; } catch { pkgVersion = '1.0.0'; }
-    }
-    return pkgVersion;
-}
+// Version de l'APM : backend/changelog.json (voir version.js)
+function version() { return require('../version').version(); }
 
 module.exports = { nodeId, secret, enabled, parseNodes, tokenOk, version };
