@@ -42,6 +42,7 @@ async function approveRequest(db, cipher, q, { rights: wanted, environment, fiel
     const routesJson = JSON.stringify(rights);
     const cols = ['name', 'key_hash', 'key_prefix', 'key_last4', 'authorized_routes', 'created_at', ...Object.keys(fields)];
     const vals = [name, keyPolicy.hashKey(apiKey), apiKey.slice(0, 13), apiKey.slice(-4), routesJson, new Date().toISOString().slice(0, 19).replace('T', ' '), ...Object.values(fields)];
+    if (await db.get('SELECT 1 FROM external_apps WHERE name = ?', [name])) throw Object.assign(new Error(`Une clé nommée « ${name} » existe déjà : choisissez un autre nom`), { status: 409 });
     const ins = await db.run(`INSERT INTO external_apps (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, vals);
     const upd = await db.run("UPDATE key_requests SET status = 'approved', decided_by = ?, decided_at = CURRENT_TIMESTAMP, decision_note = ?, app_id = ?, key_enc = ?, rights = ? WHERE id = ? AND status = 'pending'",
         [by, String(note || '').slice(0, 1000) || null, ins.lastID, cipher.encrypt(apiKey), routesJson, q.id]);

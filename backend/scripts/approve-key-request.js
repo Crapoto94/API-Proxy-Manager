@@ -6,7 +6,7 @@
  *
  *   docker exec apm-backend node scripts/approve-key-request.js --list
  *   docker exec apm-backend node scripts/approve-key-request.js 12 --by "Opérateur" --expires 2026-12-12T22:59:59Z \
- *       [--rights ad_auth,mail_send] [--env test|live] [--note "Clé temporaire"]
+ *       [--name "Nom de la clé"] [--rights ad_auth,mail_send] [--env test|live] [--note "Clé temporaire"]
  *
  * Les mails de décision ne partent pas d'ici (l'application récupère sa clé seule ; la console prévient sinon).
  */
@@ -40,7 +40,7 @@ const opt = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 
         const cipher = await createCipher(db);
         const expires = opt('expires');
         const r = await approveRequest(db, cipher, q, {
-            by, note: opt('note'), environment: opt('env'),
+            by, note: opt('note'), environment: opt('env'), name: opt('name'),
             rights: opt('rights') ? opt('rights').split(',').map(s => s.trim()).filter(Boolean) : undefined,
             fields: expires ? { expires_at: expires } : undefined,
         });
