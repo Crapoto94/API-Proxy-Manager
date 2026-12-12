@@ -386,12 +386,11 @@
       "Page « Services du DSIHUB » : adresse, clé, test de connexion et liste des droits ; DSIHUB ajouté à la page architecture"
     ]
   },
-  "pending": {
+  "f5f2635": {
     "version": "2.5.1",
     "title": "Catalogue DSIHUB ajusté",
     "summary": [
       "Droit « Supervision externe » retiré du groupe DSIHUB : le DSIHUB ne la délivre qu'à une clé dédiée, le droit ne pouvait pas servir"
-    ],
-    "base": "2b02dd1"
+    ]
   }
 }
