@@ -1,7 +1,26 @@
 {
-  "current": "2.4.1",
-  "generated_at": "2026-12-12T13:17:41.432Z",
+  "current": "2.5.0",
+  "generated_at": "2026-12-12T16:10:26.096Z",
   "releases": [
+    {
+      "version": "2.5.0",
+      "date": "2026-12-12T16:10:26.095Z",
+      "commit": null,
+      "title": "Services du DSIHUB délivrés par l'API Ville",
+      "summary": [
+        "Nouvelle route GET /api/v1/dsihub/<service>/… : une application lit les données du DSIHUB (tickets, parc, télécom, contrats, projets, finances, RH…) avec sa seule clé APM",
+        "Un droit par service du DSIHUB sur chaque clé (groupe « DSIHUB » dans Clés API et au guichet) : sans le droit du service visé, refus avant tout appel au DSIHUB",
+        "Lecture seule ; chemins détournés refusés ; la clé du DSIHUB reste dans l'APM, chiffrée",
+        "Page « Services du DSIHUB » : adresse, clé, test de connexion et liste des droits ; DSIHUB ajouté à la page architecture"
+      ],
+      "commits": [
+        {
+          "hash": "37dce0b",
+          "date": "2026-12-12T17:10:21+01:00",
+          "subject": "feat(dsihub): l'API Ville délivre les services du DSIHUB, un droit par service sur la clé APM"
+        }
+      ]
+    },
     {
       "version": "2.4.1",
       "date": "2026-12-12T14:17:37+01:00",
