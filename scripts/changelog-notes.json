@@ -349,5 +349,15 @@
       "L'adresse réelle de l'application appelante est transmise au secours (filtrage par IP fiable)",
       "Page Modèles de mail réparée (elle ne lisait pas la base de prod) et ajoutée au menu, avec la page Messages"
     ]
+  },
+  "pending": {
+    "version": "2.3.0",
+    "title": "Menu en deux blocs : services de l'API et administration de l'APM",
+    "summary": [
+      "« Services de l'API » : réglage de chaque service offert aux applications (annuaire, O365, mails, SMS, calendrier, Sophos, IA, Nova)",
+      "« Administration de l'APM » : accès (clés, demandes, utilisateurs), suivi (usages, logs, journal) et plateforme (sécurité et haute disponibilité, architecture, SQL, documentation)",
+      "Blocs repliables, état mémorisé ; le bloc de la page affichée s'ouvre seul"
+    ],
+    "base": "c62d087"
   }
 }

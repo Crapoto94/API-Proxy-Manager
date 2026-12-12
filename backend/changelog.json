@@ -1,7 +1,25 @@
 {
-  "current": "2.2.0",
-  "generated_at": "2026-12-12T12:48:23.546Z",
+  "current": "2.3.0",
+  "generated_at": "2026-12-12T12:52:43.731Z",
   "releases": [
+    {
+      "version": "2.3.0",
+      "date": "2026-12-12T12:52:43.730Z",
+      "commit": null,
+      "title": "Menu en deux blocs : services de l'API et administration de l'APM",
+      "summary": [
+        "« Services de l'API » : réglage de chaque service offert aux applications (annuaire, O365, mails, SMS, calendrier, Sophos, IA, Nova)",
+        "« Administration de l'APM » : accès (clés, demandes, utilisateurs), suivi (usages, logs, journal) et plateforme (sécurité et haute disponibilité, architecture, SQL, documentation)",
+        "Blocs repliables, état mémorisé ; le bloc de la page affichée s'ouvre seul"
+      ],
+      "commits": [
+        {
+          "hash": "1cd7190",
+          "date": "2026-12-12T13:52:40+01:00",
+          "subject": "feat(console): menu séparé entre services de l'API et administration de l'APM"
+        }
+      ]
+    },
     {
       "version": "2.2.0",
       "date": "2026-12-12T13:48:19+01:00",
