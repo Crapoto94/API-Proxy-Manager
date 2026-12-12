@@ -1,11 +1,11 @@
 {
   "current": "2.2.0",
-  "generated_at": "2026-12-12T12:48:15.077Z",
+  "generated_at": "2026-12-12T12:48:23.546Z",
   "releases": [
     {
       "version": "2.2.0",
-      "date": "2026-12-12T12:48:15.075Z",
-      "commit": null,
+      "date": "2026-12-12T13:48:19+01:00",
+      "commit": "5d16045",
       "title": "HTTPS sur le backend de secours, modèles de mail réparés",
       "summary": [
         "Accès direct au backend de secours en HTTPS (https://10.103.130.106:8002), il n'est plus joignable en HTTP",

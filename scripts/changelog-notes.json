@@ -341,14 +341,13 @@
       "Backends actifs (principal et secours) affichés en bas du menu, avec celui qu'utilise la console"
     ]
   },
-  "pending": {
+  "5d16045": {
     "version": "2.2.0",
     "title": "HTTPS sur le backend de secours, modèles de mail réparés",
     "summary": [
       "Accès direct au backend de secours en HTTPS (https://10.103.130.106:8002), il n'est plus joignable en HTTP",
       "L'adresse réelle de l'application appelante est transmise au secours (filtrage par IP fiable)",
       "Page Modèles de mail réparée (elle ne lisait pas la base de prod) et ajoutée au menu, avec la page Messages"
-    ],
-    "base": "a00c200"
+    ]
   }
 }
