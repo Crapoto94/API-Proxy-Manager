@@ -2,7 +2,7 @@
 /**
  * Application de test de l'APM : un client qui n'a QUE sa clé APM.
  *
- *   1. liste les budgets de Sedit Finances        GET  /api/v1/nova/seditgf/budgets   (sous-clé Nova « referentiels:read »)
+ *   1. liste les budgets de l'exercice (Sedit F.)  GET  /api/v1/nova/seditgf/budgets?exercice=AAAA  (sous-clé Nova « referentiels:read »)
  *   2. compte les agents en poste (Sedit RH)       GET  /api/v1/nova/seditrh/effectifs (sous-clé Nova « effectifs:read », agrégé, non nominatif)
  *   3. envoie le résultat par SMS                  POST /api/v1/sms/send               (permission APM « sms_send »)
  *
@@ -35,7 +35,8 @@ async function call(method, path, body) {
 }
 
 (async () => {
-    const budgets = await call('GET', '/nova/seditgf/budgets');
+    const exercice = new Date().getFullYear();
+    const budgets = await call('GET', `/nova/seditgf/budgets?exercice=${exercice}`);
     const listB = Array.isArray(budgets) ? budgets : budgets.data || [];
     const libelles = [...new Set(listB.map(b => b.libelle || b.budget || b.code).filter(Boolean))];
     console.log(`Budgets : ${listB.length} ligne(s) — ${libelles.slice(0, 12).join(', ')}${libelles.length > 12 ? '…' : ''}`);
@@ -44,7 +45,7 @@ async function call(method, path, body) {
     const agents = eff.meta?.total ?? (eff.data || []).reduce((n, x) => n + (x.effectif || 0), 0);
     console.log(`Agents en poste : ${agents} (${eff.meta?.count ?? '?'} directions)`);
 
-    const message = `Test APM : ${listB.length} budgets Sedit Finances${libelles.length && libelles.length !== listB.length ? ` (${libelles.length} distincts)` : ''} et ${agents} agents en poste (Sedit RH). Via API Nova, une seule cle APM.`;
+    const message = `Test APM : ${listB.length} budgets Sedit Finances en ${exercice} et ${agents} agents en poste (Sedit RH). Lu via API Nova avec une seule cle APM.`;
     console.log(`SMS : « ${message} »`);
     if (dryRun) { console.log('(--dry-run : SMS non envoyé)'); return; }
     const sms = await call('POST', '/sms/send', { mobile, message });
