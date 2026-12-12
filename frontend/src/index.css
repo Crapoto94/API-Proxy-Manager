@@ -27,6 +27,6 @@
 /* Smartphone / tablette : les tableaux larges défilent horizontalement dans leur bloc
    au lieu d'être coupés ou d'élargir toute la page. */
 @media (max-width: 1023px) {
-  main section table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  main section table:not([data-desktop-only]) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   main section pre { max-width: 100%; overflow-x: auto; }
 }

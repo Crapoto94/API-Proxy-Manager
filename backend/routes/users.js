@@ -25,11 +25,12 @@ module.exports = (app, db, authenticateAdmin) => {
      */
     router.get('/', authenticateAdmin, async (req, res) => {
         try {
-            const users = await db.all('SELECT id, username, email, role, is_ad, password, totp_enabled, totp_enabled_at, last_login, recovery_codes FROM users');
+            const users = await db.all('SELECT id, username, email, role, is_ad, password, totp_enabled, totp_enabled_at, last_login, recovery_codes, is_disabled, disabled_at, disabled_by, created_at FROM users');
             // Jamais de hash ni de secret renvoyé : seulement l'état (double authentification, mot de passe par défaut)
             const out = await Promise.all(users.map(async ({ password, recovery_codes, ...u }) => ({
                 ...u,
                 totp_enabled: !!u.totp_enabled,
+                is_disabled: !!u.is_disabled,
                 recovery_left: u.totp_enabled ? JSON.parse(recovery_codes || '[]').length : null,
                 default_password: !u.is_ad && !!password && (await bcrypt.compare('admin', password).catch(() => false)),
             })));
@@ -135,7 +136,7 @@ module.exports = (app, db, authenticateAdmin) => {
         try {
             const hashedPassword = password ? await bcrypt.hash(password, 10) : '';
             const result = await db.run(
-                'INSERT INTO users (username, password, email, role, is_ad) VALUES (?, ?, ?, ?, ?)',
+                'INSERT INTO users (username, password, email, role, is_ad, created_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)',
                 [username, hashedPassword, email || '', role || 'user', isAdUser]
             );
             res.status(201).json({ id: result.lastID, username, email, role, is_ad: isAdUser });
@@ -168,6 +169,28 @@ module.exports = (app, db, authenticateAdmin) => {
      *       200:
      *         description: Utilisateur mis à jour
      */
+    /**
+     * Désactive ou réactive un compte (sans le supprimer). Corps : { disabled: true|false }.
+     * Garde-fous : pas sur son propre compte, jamais le dernier administrateur actif.
+     */
+    router.post('/:id/disable', authenticateAdmin, async (req, res) => {
+        const disabled = req.body?.disabled !== false;
+        const u = await db.get('SELECT id, username, role, is_disabled FROM users WHERE id = ?', [req.params.id]);
+        if (!u) return res.status(404).json({ message: 'Compte introuvable' });
+        if (disabled && u.id === req.user.id) return res.status(400).json({ message: 'Vous ne pouvez pas désactiver votre propre compte' });
+        if (disabled && u.role === 'admin') {
+            const n = (await db.get("SELECT COUNT(*) n FROM users WHERE role = 'admin' AND COALESCE(is_disabled, 0) = 0 AND id <> ?", [u.id])).n;
+            if (!n) return res.status(400).json({ message: 'Impossible : ce serait le dernier administrateur actif' });
+        }
+        await db.run(disabled ? "UPDATE users SET is_disabled = 1, disabled_at = CURRENT_TIMESTAMP, disabled_by = ? WHERE id = ?" : 'UPDATE users SET is_disabled = 0, disabled_at = NULL, disabled_by = NULL WHERE id = ?',
+            disabled ? [req.user.username, u.id] : [u.id]);
+        await require('../account_status').refresh();
+        res.json({ id: u.id, is_disabled: disabled });
+        app.locals.notifySecurity?.({ action: disabled ? 'Compte de la console désactivé' : 'Compte de la console réactivé', keyName: u.username, req, sensitive: !disabled && u.role === 'admin',
+            details: [`Rôle : ${u.role}`, disabled ? 'Le compte ne peut plus se connecter ; ses sessions en cours sont refusées.' : 'Le compte peut de nouveau se connecter.'],
+            footer: "Alerte automatique de l'APM (comptes de la console)." });
+    });
+
     router.put('/:id', authenticateAdmin, async (req, res) => {
         const { id } = req.params;
         const { username, email, role, password, is_ad } = req.body;

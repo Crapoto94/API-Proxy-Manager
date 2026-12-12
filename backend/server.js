@@ -11,6 +11,7 @@ const swaggerJsDoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 
 const app = express();
+const accountStatus = require('./account_status');
 
 // Mots de passe refusés pour les comptes locaux : par défaut, égaux à l'identifiant, trop courts.
 const WEAK = ['admin', 'password', 'motdepasse', 'changeme', '123456', 'azerty', 'user'];
@@ -100,6 +101,7 @@ const authenticateJWT = (req, res, next) => {
         const token = authHeader.split(' ')[1];
         jwt.verify(token, SECRET_KEY, (err, user) => {
             if (err || user.purpose) return res.sendStatus(403);
+            if (accountStatus.isDisabled(user.id)) return res.status(401).json({ message: 'Compte désactivé' });
             req.user = user;
             next();
         });
@@ -114,6 +116,7 @@ const authenticateAdmin = (req, res, next) => {
         const token = authHeader.split(' ')[1];
         jwt.verify(token, SECRET_KEY, (err, user) => {
             if (err || user.purpose) return res.status(403).json({ message: 'Token invalide ou expiré' });
+            if (accountStatus.isDisabled(user.id)) return res.status(401).json({ message: 'Compte désactivé' });
             if (user.role !== 'admin') return res.status(403).json({ message: 'Droits insuffisants' });
             req.user = user;
             next();
@@ -131,6 +134,7 @@ async function startServer() {
     await require('./admin_audit')(app, db, authenticateAdmin);
     app.locals.notifySecurity = (evt) => require('./key_alerts').notifyKeyChange(app, db, evt);
     require('./login_guard').setup(app);
+    await accountStatus.setup(db);
 
     const issueToken = async (user) => {
         let permissions = [];
@@ -384,7 +388,7 @@ async function startServer() {
                             // Auto-provisionnement au premier login AD réussi (comme AppDSI) :
                             // plus besoin qu'un admin crée le compte local à la main au préalable.
                             const result = await db.run(
-                                'INSERT INTO users (username, password, email, role, is_ad) VALUES (?, ?, ?, ?, 1)',
+                                'INSERT INTO users (username, password, email, role, is_ad, created_at) VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)',
                                 [username, '', adUser.mail || adUser.email || '', 'user']
                             );
                             user = await db.get('SELECT * FROM users WHERE id = ?', [result.lastID]);
@@ -419,8 +423,8 @@ async function startServer() {
 
             res.json(await app.locals.completeLogin(user));
         } catch (error) {
-            console.error('[AUTH ERROR]', error);
-            res.status(500).json({ message: error.message });
+            if (!error.status) console.error('[AUTH ERROR]', error);
+            res.status(error.status || 500).json({ message: error.message });
         }
     });
 
@@ -446,7 +450,7 @@ async function startServer() {
         app.locals.notifySecurity?.({ action: 'Mot de passe par défaut remplacé', keyName: user.username, req, actor: user.username,
             details: ['Le compte utilisait un mot de passe par défaut ; il a été changé à la connexion.'],
             footer: "Alerte automatique de l'APM (comptes de la console)." });
-        res.json(await app.locals.completeLogin(user));
+        try { res.json(await app.locals.completeLogin(user)); } catch (e) { res.status(e.status || 500).json({ message: e.message }); }
     });
 
     // Dashboard Stats API

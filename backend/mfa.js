@@ -80,6 +80,7 @@ module.exports = async function registerMfa(app, db, { authenticateJWT, authenti
 
     /** Fin de connexion : jeton complet, ou défi 2FA si le compte l'a activé. */
     app.locals.completeLogin = async (user) => {
+        if (user.is_disabled) { const e = new Error('Compte désactivé : contactez un administrateur de l\'APM'); e.status = 403; throw e; }
         if (user.totp_enabled) {
             const mfa_token = jwt.sign({ uid: user.id, purpose: 'mfa' }, getSecret(), { expiresIn: '5m' });
             return { mfa_required: true, mfa_token, username: user.username };
@@ -99,6 +100,7 @@ module.exports = async function registerMfa(app, db, { authenticateJWT, authenti
         if (n > 5) return res.status(429).json({ message: 'Trop d\'essais : reconnectez-vous' });
         const user = await db.get('SELECT * FROM users WHERE id = ?', [p.uid]);
         if (!user || !user.totp_enabled) return res.status(401).json({ message: 'Compte introuvable' });
+        if (user.is_disabled) return res.status(403).json({ message: 'Compte désactivé : contactez un administrateur de l\'APM' });
         const how = await checkSecondFactor(user, code);
         if (!how) return res.status(401).json({ message: 'Code incorrect' });
         attempts.delete(mfa_token);
