@@ -1,11 +1,11 @@
 {
   "current": "2.4.1",
-  "generated_at": "2026-12-12T13:17:34.974Z",
+  "generated_at": "2026-12-12T13:17:41.432Z",
   "releases": [
     {
       "version": "2.4.1",
-      "date": "2026-12-12T13:17:34.972Z",
-      "commit": null,
+      "date": "2026-12-12T14:17:37+01:00",
+      "commit": "b80de15",
       "title": "Validation des demandes de clés : nom de clé au choix",
       "summary": [
         "Le script opérateur accepte --name pour donner un autre nom à la clé accordée",
