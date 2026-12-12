@@ -113,8 +113,10 @@ module.exports = async function registerCalendar(app, db, authenticateAdmin) {
         console.log(`[CALENDAR] Synchronisation : ${status}`);
         return status;
     }
-    setTimeout(() => sync().catch(e => console.error('[CALENDAR]', e.message)), 20000);
-    setInterval(() => sync().catch(e => console.error('[CALENDAR]', e.message)), 24 * 3600 * 1000);
+    // Plusieurs backends (cluster/) : seul le leader rafraîchit (les données sont répliquées).
+    const scheduled = () => (app.locals.isLeader && !app.locals.isLeader()) ? null : sync().catch(e => console.error('[CALENDAR]', e.message));
+    setTimeout(scheduled, 20000);
+    setInterval(scheduled, 24 * 3600 * 1000);
 
     // ------------------------------------------------------------ calcul
     async function computeRange(from, to) {

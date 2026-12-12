@@ -34,7 +34,8 @@ const PAGES: { route: string; label: string; group: string }[] = [
     { route: '/sql', label: 'SQL Explorer', group: 'Services' },
     { route: '/apps', label: 'Clés API', group: 'Administration' },
     { route: '/users', label: 'Utilisateurs & rôles', group: 'Administration' },
-    { route: '/security', label: 'Sécurité & proxies', group: 'Administration' },
+    { route: '/security', label: 'Sécurité, proxies & haute disponibilité', group: 'Administration' },
+    { route: '/key-requests', label: 'Demandes de clés', group: 'Administration' },
     { route: '/api-docs', label: 'Documentation API', group: 'Administration' },
 ];
 

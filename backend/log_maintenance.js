@@ -12,7 +12,7 @@
  *                                     (1 ligne par jour × appli × route × méthode, avec le
  *                                     nombre d'appels et d'erreurs) puis supprimées.
  *
- * La place libérée est rendue au disque : la base passe une fois en
+ * La place libérée est rendue au disque : la base des journaux (schéma `logs`) passe une fois en
  * auto_vacuum=INCREMENTAL (VACUUM complet, uniquement la première fois), puis chaque
  * passage fait un incremental_vacuum. La base garde ainsi une taille à peu près
  * stable au lieu de grossir indéfiniment.
@@ -109,25 +109,29 @@ async function archiveOldLogs(db) {
     return total;
 }
 
-/** Étape 3 : rend la place libérée au disque. */
+/**
+ * Étape 3 : rend la place libérée au disque. Les journaux sont dans la base attachée
+ * `logs` (voir db.js) : c'est elle qu'on compacte (main si elle n'est pas attachée).
+ */
 async function reclaimSpace(db) {
-    const { auto_vacuum } = await db.get('PRAGMA auto_vacuum');
-    const { freelist_count } = await db.get('PRAGMA freelist_count');
-    const { page_count } = await db.get('PRAGMA page_count');
+    const s = (await db.all('PRAGMA database_list')).some(d => d.name === 'logs') ? 'logs' : 'main';
+    const { auto_vacuum } = await db.get(`PRAGMA ${s}.auto_vacuum`);
+    const { freelist_count } = await db.get(`PRAGMA ${s}.freelist_count`);
+    const { page_count } = await db.get(`PRAGMA ${s}.page_count`);
     if (auto_vacuum !== 2) {
         // Première fois seulement : passage en auto_vacuum incrémental, qui exige un
         // VACUUM complet (réécrit la base ; peut bloquer l'APM quelques secondes).
         // Fait seulement s'il y a vraiment de la place à récupérer (> 20 %).
         if (freelist_count > page_count * 0.2) {
-            console.log(`[LOG MAINT] VACUUM initial (${freelist_count}/${page_count} pages libres)…`);
-            await db.exec('PRAGMA auto_vacuum = INCREMENTAL');
-            await db.exec('VACUUM');
+            console.log(`[LOG MAINT] VACUUM initial de ${s} (${freelist_count}/${page_count} pages libres)…`);
+            await db.exec(`PRAGMA ${s}.auto_vacuum = INCREMENTAL`);
+            await db.exec(`VACUUM ${s}`);
             return 'vacuum';
         }
         return 'none';
     }
     if (freelist_count > 0) {
-        await db.exec('PRAGMA incremental_vacuum');
+        await db.exec(`PRAGMA ${s}.incremental_vacuum`);
         return 'incremental';
     }
     return 'none';

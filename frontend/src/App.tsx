@@ -23,9 +23,10 @@ import {
   Network,
   History,
   UserCircle,
-  Inbox
+  Inbox,
+  ServerCrash
 } from 'lucide-react';
-import { API_BASE_URL, setApiBaseUrl } from './config';
+import { useActiveBackend, getBackends, getPrimaryBackend } from './failover';
 
 const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, children: React.ReactNode }) => {
   const location = useLocation();
@@ -47,14 +48,49 @@ const SidebarLink = ({ to, icon: Icon, children }: { to: string, icon: any, chil
   );
 };
 
+/** Bas du menu : backends actifs (principal et secours), leur état et celui qu'utilise la console. */
+const BackendsStatus: React.FC = () => {
+  const { active } = useActiveBackend();
+  const [nodes, setNodes] = useState<{ id: string; name: string; priority: number; up: boolean; enabled: boolean }[] | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const load = () => axios.get(`${getPrimaryBackend().base}/api/cluster/endpoints`, { timeout: 5000 })
+      .then(r => { if (!stop) setNodes((r.data?.nodes || []).filter((n: any) => n.enabled !== false && n.enabled !== 0).sort((a: any, b: any) => a.priority - b.priority).map((n: any) => ({ ...n, up: !!n.up }))); })
+      .catch(() => { if (!stop) setNodes(null); });
+    load(); const t = setInterval(load, 30000);
+    return () => { stop = true; clearInterval(t); };
+  }, []);
+  const list = nodes || getBackends().map((b, i) => ({ id: b.id, name: b.name, priority: i + 1, up: b.id === active.id, enabled: true }));
+  const down = list.filter(n => !n.up).length;
+  const activeId = active.id;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+        <div className={`w-2 h-2 rounded-full ${down ? 'bg-amber-400' : 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]'}`}></div>
+        <span>{down ? `Mode dégradé : ${down} backend(s) injoignable(s)` : 'Système opérationnel'}</span>
+      </div>
+      <div className="flex flex-col gap-1 pl-4 border-l border-white/5">
+        <span className="text-[9px] font-black text-slate-600 uppercase tracking-tighter">Backends</span>
+        {list.map((n, i) => (
+          <div key={n.id} className="flex items-center gap-1.5 text-[10px] min-w-0" title={n.up ? 'Joignable' : 'Injoignable'}>
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${n.up ? 'bg-green-500' : 'bg-rose-500'}`} />
+            <span className={`font-bold truncate ${n.up ? 'text-slate-300' : 'text-slate-500 line-through'}`}>{n.name}</span>
+            <span className="text-slate-600 shrink-0">{i === 0 ? 'principal' : 'secours'}</span>
+            {n.id === activeId && <span className="ml-auto shrink-0 text-[9px] font-black text-blue-400" title="Backend utilisé par cette console">● utilisé</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLogout: () => void, user: any }) => {
   // Smartphone / tablette : menu replié par défaut (tiroir), refermé après chaque navigation
   const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 1024;
   const [isSidebarOpen, setSidebarOpen] = useState(() => !isNarrow());
   const location = useLocation();
   useEffect(() => { if (isNarrow()) setSidebarOpen(false); }, [location.pathname]);
-  const [isEditingApi, setIsEditingApi] = useState(false);
-  const [newApiUrl, setNewApiUrl] = useState(API_BASE_URL);
+  const { active: backend, backup: onBackup } = useActiveBackend();
 
   const hasPermission = (route: string) => {
     if (!user) return false;
@@ -99,56 +135,7 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
         </nav>
 
         <div className="p-5 border-t border-white/5 space-y-4">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-              <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>
-              <span>Système Opérationnel</span>
-            </div>
-            <div className="flex flex-col gap-1 pl-4 border-l border-white/5">
-              <span className="text-[9px] font-black text-slate-600 uppercase tracking-tighter">Backend API</span>
-              <div className="flex items-center justify-between group/api">
-                {isEditingApi ? (
-                  <div className="flex items-center gap-1 w-full mt-1">
-                    <input 
-                      type="text"
-                      className="flex-1 bg-white/5 border border-white/20 rounded px-2 py-1 text-[10px] font-mono text-blue-300 outline-none focus:border-blue-500/50"
-                      value={newApiUrl}
-                      onChange={e => setNewApiUrl(e.target.value)}
-                      autoFocus
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          setApiBaseUrl(newApiUrl);
-                          window.location.reload();
-                        } else if (e.key === 'Escape') {
-                          setIsEditingApi(false);
-                          setNewApiUrl(API_BASE_URL);
-                        }
-                      }}
-                    />
-                    <button 
-                      onClick={() => {
-                        setApiBaseUrl(newApiUrl);
-                        window.location.reload();
-                      }}
-                      className="p-1 hover:text-green-400 text-slate-500 transition-colors"
-                    >
-                      <ShieldCheck size={12} />
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span className="text-[10px] font-mono text-blue-400 truncate max-w-[120px]">{API_BASE_URL}</span>
-                    <button 
-                      onClick={() => setIsEditingApi(true)}
-                      className="text-[9px] font-bold text-slate-500 hover:text-blue-400 transition-colors opacity-0 group-hover/api:opacity-100 transition-opacity"
-                    >
-                      Modifier
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+          <BackendsStatus />
           
           <div className="pt-2 space-y-1">
             <SidebarLink to="/account" icon={UserCircle}>Mon compte</SidebarLink>
@@ -180,7 +167,14 @@ const Layout = ({ children, onLogout, user }: { children: React.ReactNode, onLog
           </div>
           
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 lg:gap-3">
+            {onBackup && (
+              <Link to={hasPermission('/security') ? '/security?tab=cluster' : location.pathname} title={`Backend principal injoignable : la console passe par « ${backend.name} » (${backend.base}). Retour automatique dès qu'il répond.`}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-black whitespace-nowrap">
+                <ServerCrash size={14} className="shrink-0" />
+                <span className="hidden sm:inline">Secours : {backend.name}</span>
+              </Link>
+            )}
             <button className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-all border border-slate-200 bg-slate-50">
               <Bell size={18} />
             </button>
@@ -298,6 +292,7 @@ const App = () => {
           <Route path="/sophos" element={<SophosSettings />} />
           <Route path="/ai-settings" element={<AISettings />} />
           <Route path="/api-docs" element={<ApiDocs />} />
+          <Route path="/cluster" element={<Navigate to="/security?tab=cluster" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

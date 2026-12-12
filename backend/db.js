@@ -2,24 +2,208 @@ const sqlite3 = require('sqlite3');
 const { open } = require('sqlite');
 const path = require('path');
 
+/**
+ * Deux fichiers SQLite :
+ *  - base opérationnelle (DB_PATH, défaut backend/database.sqlite) : configuration, clés, utilisateurs… ;
+ *  - base des journaux (LOGS_DB_PATH, défaut logs.sqlite dans le même dossier que DB_PATH), attachée
+ *    sous le nom de schéma `logs` : proxy_logs, proxy_logs_daily, admin_audit.
+ * Les requêtes existantes écrivent ces tables SANS préfixe : comme elles n'existent plus dans main,
+ * SQLite les résout dans `logs`. Seuls les CREATE / ALTER / index sont qualifiés `logs.`.
+ */
+function dbPaths() {
+    const main = path.resolve(process.env.DB_PATH || path.join(__dirname, 'database.sqlite'));
+    const logs = path.resolve(process.env.LOGS_DB_PATH || path.join(path.dirname(main), 'logs.sqlite'));
+    return { main, logs };
+}
+
+// Tables déplacées vers la base des journaux.
+const LOG_TABLES = ['proxy_logs', 'proxy_logs_daily', 'admin_audit'];
+
+// Schéma des tables de journaux (dans `logs`). origin / origin_id : NULL = ligne produite par ce
+// backend ; sinon identifiant du backend d'origine et id de la ligne chez lui (réplication).
+// Pas de FOREIGN KEY vers external_apps : une contrainte entre deux fichiers n'a pas de sens.
+const LOG_SCHEMA = `
+    CREATE TABLE IF NOT EXISTS logs.proxy_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        app_id INTEGER,
+        endpoint TEXT,
+        method TEXT,
+        query_params TEXT,
+        payload TEXT,
+        status INTEGER,
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        response_payload TEXT,
+        duration_ms INTEGER,
+        origin TEXT,
+        origin_id INTEGER
+    );
+
+    -- Archive agrégée des journaux anciens (voir log_maintenance.js) : une ligne par
+    -- jour × application × route × méthode, avec le nombre d'appels et d'erreurs.
+    CREATE TABLE IF NOT EXISTS logs.proxy_logs_daily (
+        day TEXT NOT NULL,
+        app_id INTEGER,
+        endpoint TEXT NOT NULL,
+        method TEXT,
+        total INTEGER NOT NULL DEFAULT 0,
+        errors INTEGER NOT NULL DEFAULT 0,
+        last_status INTEGER,
+        UNIQUE(day, app_id, endpoint, method)
+    );
+
+    -- Journal des actions d'administration (voir admin_audit.js).
+    CREATE TABLE IF NOT EXISTS logs.admin_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts DATETIME DEFAULT CURRENT_TIMESTAMP,
+        actor TEXT, action TEXT, target TEXT, method TEXT, path TEXT, status INTEGER, details TEXT, ip TEXT,
+        origin TEXT,
+        origin_id INTEGER
+    );
+`;
+
+// Colonnes ajoutées après coup (fichier journaux créé par une version antérieure).
+const LOG_COLUMNS = [
+    ['proxy_logs', 'response_payload', 'TEXT'],
+    ['proxy_logs', 'duration_ms', 'INTEGER'],
+    ['proxy_logs', 'origin', 'TEXT'],
+    ['proxy_logs', 'origin_id', 'INTEGER'],
+    ['admin_audit', 'origin', 'TEXT'],
+    ['admin_audit', 'origin_id', 'INTEGER'],
+];
+
+// Index créés APRÈS la migration (insertion en masse plus rapide sans index).
+const LOG_INDEXES = `
+    -- Index de proxy_logs : sans eux, l'affichage des derniers journaux (tableau de
+    -- bord, page Journaux) relisait toute la table (2 Go en prod, ~18 s) pour trier.
+    CREATE INDEX IF NOT EXISTS logs.idx_proxy_logs_timestamp ON proxy_logs(timestamp);
+    -- Index « couvrant » des statistiques d'usage (routes/usage.js) : les agrégats
+    -- se calculent sans lire les lignes, donc sans toucher aux gros payloads.
+    CREATE INDEX IF NOT EXISTS logs.idx_proxy_logs_stats ON proxy_logs(timestamp, app_id, status, method, endpoint, duration_ms);
+    CREATE INDEX IF NOT EXISTS logs.idx_proxy_logs_app_id ON proxy_logs(app_id, id);
+    CREATE INDEX IF NOT EXISTS logs.idx_proxy_logs_status ON proxy_logs(status, id);
+    CREATE UNIQUE INDEX IF NOT EXISTS logs.ux_proxy_logs_origin ON proxy_logs(origin, origin_id);
+    CREATE INDEX IF NOT EXISTS logs.idx_proxy_logs_daily_day ON proxy_logs_daily(day);
+    CREATE INDEX IF NOT EXISTS logs.idx_admin_audit_ts ON admin_audit(id);
+    CREATE UNIQUE INDEX IF NOT EXISTS logs.ux_admin_audit_origin ON admin_audit(origin, origin_id);
+`;
+
+/** Crochet facultatif du lot cluster (instantané depuis un pair pour un nœud vide). */
+async function runBootstrapHook(paths) {
+    let hook;
+    try {
+        hook = require('./cluster/bootstrap');
+    } catch (e) {
+        // Module absent : on ignore. Toute autre erreur (y compris un module manquant
+        // À L'INTÉRIEUR de bootstrap.js, dont le message cite un autre nom) est propagée.
+        const first = String((e && e.message) || '').split('\n')[0];
+        if (e && e.code === 'MODULE_NOT_FOUND' && first.includes("'./cluster/bootstrap'")) return;
+        throw e;
+    }
+    if (hook && typeof hook.beforeOpen === 'function') {
+        await hook.beforeOpen({ mainPath: paths.main, logsPath: paths.logs });
+    }
+}
+
+const hasTable = async (db, schema, t) =>
+    !!(await db.get(`SELECT 1 FROM ${schema}.sqlite_master WHERE type = 'table' AND name = ?`, [t]));
+const columnsOf = async (db, schema, t) =>
+    (await db.all(`PRAGMA ${schema}.table_info(${t})`)).map(c => c.name);
+
+/**
+ * Migration unique : déplace les tables de journaux de main vers logs.
+ * Par table, copie + suppression dans une même transaction (reprise sûre si interrompue).
+ * Si logs contient déjà des lignes (copie déjà faite avant un arrêt brutal, ou ancienne base
+ * restaurée), la table de main est soit supprimée (même contenu), soit renommée
+ * `<table>_avant_migration` : on ne perd jamais de données et main ne masque jamais logs
+ * (une table non qualifiée est cherchée dans main avant les bases attachées).
+ * Retourne le nombre de tables traitées.
+ */
+async function migrateLogTables(db) {
+    let moved = 0;
+    for (const t of LOG_TABLES) {
+        if (!(await hasTable(db, 'main', t))) continue;
+        const t0 = Date.now();
+        const mainCols = await columnsOf(db, 'main', t);
+        const logCols = new Set(await columnsOf(db, 'logs', t));
+        const cols = mainCols.filter(c => logCols.has(c)).map(c => `"${c}"`).join(', ');
+        const hasId = mainCols.includes('id');
+        await db.exec('BEGIN IMMEDIATE');
+        try {
+            const agg = `COUNT(*) n${hasId ? ', MAX(id) m' : ''}`;
+            const src = await db.get(`SELECT ${agg} FROM main.${t}`);
+            const dst = await db.get(`SELECT ${agg} FROM logs.${t}`);
+            if (dst.n === 0) {
+                await db.run(`INSERT INTO logs.${t} (${cols}) SELECT ${cols} FROM main.${t}`);
+                await db.exec(`DROP TABLE main.${t}`);
+                console.log(`[DB] ${t} : ${src.n} ligne(s) déplacée(s) vers la base des journaux (${Date.now() - t0} ms)`);
+            } else if (dst.n >= src.n && (!hasId || (dst.m || 0) >= (src.m || 0))) {
+                await db.exec(`DROP TABLE main.${t}`);
+                console.log(`[DB] ${t} : déjà présente dans la base des journaux (${dst.n} ligne(s)), copie de main (${src.n}) supprimée`);
+            } else {
+                let name = `${t}_avant_migration`, i = 1;
+                while (await hasTable(db, 'main', name)) name = `${t}_avant_migration_${++i}`;
+                await db.exec(`ALTER TABLE main.${t} RENAME TO "${name}"`);
+                console.warn(`[DB] ${t} : la base des journaux contient déjà ${dst.n} ligne(s) ; les ${src.n} ligne(s) de main sont conservées dans main.${name} (à fusionner manuellement si besoin)`);
+            }
+            await db.exec('COMMIT');
+            moved++;
+        } catch (e) {
+            await db.exec('ROLLBACK').catch(() => {});
+            throw e;
+        }
+    }
+    return moved;
+}
+
 async function setupDb() {
+    const paths = dbPaths();
+    await runBootstrapHook(paths);
+
     const db = await open({
         // DB_PATH : permet de pointer une autre base (tests sur une copie) ; défaut inchangé.
-        filename: process.env.DB_PATH || path.join(__dirname, 'database.sqlite'),
+        filename: paths.main,
         driver: sqlite3.Database
     });
 
     // Réglages de performance SQLite :
     // - busy_timeout : attend un verrou au lieu d'échouer en SQLITE_BUSY ;
     // - cache 64 Mo et tables temporaires en mémoire (tris, COUNT sur sous-requête).
-    // Pas de journal_mode=WAL : docker-compose ne monte que le fichier database.sqlite,
-    // les fichiers -wal/-shm resteraient dans le conteneur et seraient perdus à chaque
-    // redéploiement. À activer seulement si on monte le dossier de la base.
     await db.exec(`
         PRAGMA busy_timeout = 5000;
         PRAGMA cache_size = -65536;
         PRAGMA temp_store = MEMORY;
     `);
+
+    // Base des journaux, attachée sous le schéma `logs`.
+    await db.run('ATTACH DATABASE ? AS logs', [paths.logs]);
+    if (!(await db.get('SELECT 1 FROM logs.sqlite_master LIMIT 1'))) {
+        // Fichier neuf : auto_vacuum incrémental d'emblée (doit précéder la 1re table), la
+        // maintenance des journaux rendra la place au disque sans VACUUM complet.
+        await db.exec('PRAGMA logs.auto_vacuum = INCREMENTAL');
+    }
+    await db.exec(LOG_SCHEMA);
+    for (const [t, c, type] of LOG_COLUMNS) {
+        if (!(await columnsOf(db, 'logs', t)).includes(c)) {
+            await db.run(`ALTER TABLE logs.${t} ADD COLUMN ${c} ${type}`);
+            console.log(`[DB] Colonne ${c} ajoutée à logs.${t}`);
+        }
+    }
+
+    // Migration depuis l'ancienne base unique. Faite AVANT le passage en WAL : en mode
+    // journal classique, une transaction sur deux fichiers attachés reste atomique.
+    const moved = await migrateLogTables(db);
+    if (moved) {
+        const t0 = Date.now();
+        console.log('[DB] Compactage de la base opérationnelle (VACUUM)…');
+        await db.exec('VACUUM main');
+        console.log(`[DB] Base opérationnelle compactée (${Date.now() - t0} ms)`);
+    }
+    await db.exec(LOG_INDEXES);
+
+    // WAL sur les deux bases : lectures sans bloquer les écritures. Le dossier entier des
+    // données est monté (docker), les fichiers -wal / -shm sont donc conservés.
+    await db.exec('PRAGMA main.journal_mode = WAL');
+    await db.exec('PRAGMA logs.journal_mode = WAL');
 
     // Ensure core tables exist (in case of fresh start)
     // Most tables will already be there from the copy
@@ -140,18 +324,6 @@ async function setupDb() {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
-        CREATE TABLE IF NOT EXISTS proxy_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            app_id INTEGER,
-            endpoint TEXT,
-            method TEXT,
-            query_params TEXT,
-            payload TEXT,
-            status INTEGER,
-            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(app_id) REFERENCES external_apps(id)
-        );
-
         CREATE TABLE IF NOT EXISTS security_settings (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             trust_proxies_enabled INTEGER DEFAULT 0
@@ -258,21 +430,6 @@ async function setupDb() {
         // Column probably already exists
     }
 
-    try {
-        await db.run('ALTER TABLE proxy_logs ADD COLUMN response_payload TEXT');
-        console.log('[DB] Colonne response_payload ajoutée à proxy_logs');
-    } catch (e) {
-        // Column probably already exists
-    }
-
-    // Durée de traitement de chaque appel externe (statistiques de latence).
-    try {
-        await db.run('ALTER TABLE proxy_logs ADD COLUMN duration_ms INTEGER');
-        console.log('[DB] Colonne duration_ms ajoutée à proxy_logs');
-    } catch (e) {
-        // Column probably already exists
-    }
-
     // Délai d'attente (ms) pour /api/v1/ai/query — configurable, car une IA locale
     // (Ollama, gros modèle) peut être bien plus lente que les API cloud (Groq/NVIDIA).
     // Défaut 300000 (5 min), au lieu des 60000 auparavant codés en dur dans runAiQuery.
@@ -325,33 +482,6 @@ async function setupDb() {
         // Column probably already exists
     }
 
-    // Index de proxy_logs : sans eux, l'affichage des derniers journaux (tableau de
-    // bord, page Journaux) relisait toute la table (2 Go en prod, ~18 s) pour trier.
-    await db.exec(`
-        CREATE INDEX IF NOT EXISTS idx_proxy_logs_timestamp ON proxy_logs(timestamp);
-        -- Index « couvrant » des statistiques d'usage (routes/usage.js) : les agrégats
-        -- se calculent sans lire les lignes, donc sans toucher aux gros payloads.
-        CREATE INDEX IF NOT EXISTS idx_proxy_logs_stats ON proxy_logs(timestamp, app_id, status, method, endpoint, duration_ms);
-        CREATE INDEX IF NOT EXISTS idx_proxy_logs_app_id ON proxy_logs(app_id, id);
-        CREATE INDEX IF NOT EXISTS idx_proxy_logs_status ON proxy_logs(status, id);
-    `);
-
-    // Archive agrégée des journaux anciens (voir log_maintenance.js) : une ligne par
-    // jour × application × route × méthode, avec le nombre d'appels et d'erreurs.
-    await db.exec(`
-        CREATE TABLE IF NOT EXISTS proxy_logs_daily (
-            day TEXT NOT NULL,
-            app_id INTEGER,
-            endpoint TEXT NOT NULL,
-            method TEXT,
-            total INTEGER NOT NULL DEFAULT 0,
-            errors INTEGER NOT NULL DEFAULT 0,
-            last_status INTEGER,
-            UNIQUE(day, app_id, endpoint, method)
-        );
-        CREATE INDEX IF NOT EXISTS idx_proxy_logs_daily_day ON proxy_logs_daily(day);
-    `);
-
     // Insert default mail settings if not exists
     await db.run('INSERT OR IGNORE INTO mail_settings (id) VALUES (1)');
     await db.run('INSERT OR IGNORE INTO frizbi_settings (id) VALUES (1)');
@@ -402,3 +532,5 @@ async function setupDb() {
 }
 
 module.exports = setupDb;
+module.exports.dbPaths = dbPaths;
+module.exports.LOG_TABLES = LOG_TABLES;

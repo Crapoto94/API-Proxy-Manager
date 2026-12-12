@@ -1,29 +1,63 @@
 version: '3.8'
 
+# Deux backends APM (même image) qui se synchronisent en quasi temps réel :
+#  - backend  (node1) : principal, exposé sur 8001 (api.ivry.local) ;
+#  - backend2 (node2) : secours, sans nom DNS : les applications l'appellent par IP/port (http://10.103.130.106:8002),
+#    la console par https://apm.ivry.local/node2 (nginx du frontend, même origine).
+# Chaque backend a son propre dossier de données (base opérationnelle + base des journaux).
+# Secret partagé entre les backends : CLUSTER_SECRET, dans le fichier .env à côté de ce fichier (jamais commité).
+# Sans CLUSTER_SECRET, chaque backend fonctionne seul (pas de synchronisation).
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  BACKUP_DIR: /app/backups
+  DB_PATH: /app/data/database.sqlite
+  LOGS_DB_PATH: /app/data/logs.sqlite
+  CLUSTER_SECRET: ${CLUSTER_SECRET:-}
+  # id|nom|URL interne|URL publique (applications)|chemin console|priorité (la plus basse = principal)
+  CLUSTER_NODES: "node1|APM principal|http://backend:8001|https://api.ivry.local||1;node2|APM secours|http://backend2:8001|http://10.103.130.106:8002|/node2|2"
+
 services:
   backend:
-    build: 
+    build:
       context: ./backend
+    image: apm-backend:latest
     container_name: apm-backend
     restart: always
     ports:
       - "8001:8001"
     volumes:
-      - ./backend/database.sqlite:/app/database.sqlite
+      - ./backend/data:/app/data
       - ./backups:/app/backups
     environment:
-      - NODE_ENV=production
-      - BACKUP_DIR=/app/backups
+      <<: *backend-env
+      NODE_ID: node1
+
+  backend2:
+    image: apm-backend:latest
+    container_name: apm-backend2
+    restart: always
+    ports:
+      - "8002:8001"
+    volumes:
+      - ./backend/data-node2:/app/data
+      - ./backups/node2:/app/backups
+    environment:
+      <<: *backend-env
+      NODE_ID: node2
+      # Premier démarrage (dossier vide) : copie complète depuis le principal, puis synchronisation continue
+      CLUSTER_BOOTSTRAP_FROM: http://backend:8001
+    depends_on:
+      - backend
 
   frontend:
     build:
       context: ./frontend
       args:
-        - VITE_API_URL=${APM_API_URL:-http://localhost:8001}
+        - VITE_API_URL=${APM_API_URL:-https://api.ivry.local}
     container_name: apm-frontend
     restart: always
     ports:
-      - "8000:80"
+      - "9000:80"
     depends_on:
       - backend
-

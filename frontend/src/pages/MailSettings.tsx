@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Send, Shield, Globe, Mail, User, Lock, Server, CheckCircle2, AlertTriangle, Loader2, Zap, Code, Eye } from 'lucide-react';
+import { Save, Send, Shield, Mail, User, Server, Code, Eye } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { PageHeader, Card, Badge, Field, inputCls, Toggle, Button, Notice, Loading } from '../components/ui';
 
 const API_BASE = `${API_BASE_URL}/api`;
 
@@ -69,6 +70,8 @@ const MailSettings: React.FC = () => {
     const [testing, setTesting] = useState(false);
     const [status, setStatus] = useState<{ type: 'success' | 'error', msg: string } | null>(null);
     const [showHtml, setShowHtml] = useState(false);
+    // Où afficher le dernier message : près du bouton Enregistrer ou du test d'envoi
+    const [statusFrom, setStatusFrom] = useState<'save' | 'test'>('save');
 
     useEffect(() => { fetchSettings(); }, []);
 
@@ -86,6 +89,7 @@ const MailSettings: React.FC = () => {
     const handleSave = async () => {
         setSaving(true);
         setStatus(null);
+        setStatusFrom('save');
         try {
             await axios.post(`${API_BASE}/mail-settings`, settings);
             setStatus({ type: 'success', msg: 'Configuration enregistrée avec succès' });
@@ -126,6 +130,7 @@ const MailSettings: React.FC = () => {
         if (!testEmail) return alert('Saisissez un email de destination');
         setTesting(true);
         setStatus(null);
+        setStatusFrom('test');
         try {
             await axios.post(`${API_BASE}/send-test-mail`, { to: testEmail });
             setStatus({ type: 'success', msg: 'Email de test envoyé !' });
@@ -136,313 +141,139 @@ const MailSettings: React.FC = () => {
         }
     };
 
-    if (loading) return <div className="flex justify-center p-20"><Loader2 className="animate-spin text-blue-600" size={40} /></div>;
+    if (loading) return <Loading />;
+
+    const set = (k: string, v: any) => setSettings({ ...settings, [k]: v });
+    const statusNotice = status && <Notice tone={status.type === 'success' ? 'ok' : 'error'}><span className="break-words">{status.msg}</span></Notice>;
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="flex justify-between items-end">
-                <div>
-                    <h2 className="text-3xl font-black text-slate-900">Configuration Mail & SMS</h2>
-                    <p className="text-slate-500 mt-2 font-medium">Paramétrage du relais SMTP et des services de notification.</p>
-                </div>
-                <div className={`px-6 py-3 rounded-2xl border flex items-center gap-4 transition-all ${settings.global_enable ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-slate-100 border-slate-200 text-slate-400 opacity-60'}`}>
-                    <div className="flex flex-col">
-                        <span className="text-[10px] font-black uppercase tracking-tighter">Statut Global</span>
-                        <span className="text-xs font-bold">{settings.global_enable ? 'Service Activé' : 'Service Désactivé'}</span>
-                    </div>
-                    <button 
-                        onClick={() => setSettings({...settings, global_enable: settings.global_enable ? 0 : 1})}
-                        className={`w-12 h-6 rounded-full relative transition-all ${settings.global_enable ? 'bg-emerald-500' : 'bg-slate-300'}`}
+        <div className="space-y-4 animate-in fade-in duration-300">
+            <PageHeader
+                icon={Mail}
+                title="Mails SMTP"
+                subtitle="Paramétrage du relais d'envoi (SMTP ou API Brevo), de l'expéditeur et du modèle HTML des mails."
+                actions={<>
+                    <Badge tone={settings.global_enable ? 'emerald' : 'slate'}>{settings.global_enable ? 'Service activé' : 'Service désactivé'}</Badge>
+                    <Badge tone="blue">{settings.use_api ? 'API Brevo' : 'Relais SMTP'}</Badge>
+                    <Toggle checked={!!settings.global_enable} onChange={v => set('global_enable', v ? 1 : 0)} label="Activer l'envoi" />
+                </>}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2 space-y-4">
+                    <Card
+                        title="Protocole d'envoi"
+                        icon={Server}
+                        actions={
+                            <div className="flex border border-slate-200 rounded overflow-hidden">
+                                <button type="button" onClick={() => set('use_api', 0)} className={`px-2.5 py-1 text-[11px] font-bold ${!settings.use_api ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Relais SMTP</button>
+                                <button type="button" onClick={() => set('use_api', 1)} className={`px-2.5 py-1 text-[11px] font-bold ${settings.use_api ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>API Brevo</button>
+                            </div>
+                        }
                     >
-                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.global_enable ? 'right-1' : 'left-1'}`} />
-                    </button>
+                        {!settings.use_api ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Field label="Hôte SMTP" className="sm:col-span-2">
+                                    <input className={inputCls} value={settings.smtp_host || ''} onChange={e => set('smtp_host', e.target.value)} placeholder="ex: smtp.office365.com" />
+                                </Field>
+                                <Field label="Port">
+                                    <input type="number" className={inputCls} value={settings.smtp_port || 587} onChange={e => set('smtp_port', parseInt(e.target.value))} />
+                                </Field>
+                                <Field label="Sécurité">
+                                    <select className={inputCls} value={settings.smtp_secure || 'tls'} onChange={e => set('smtp_secure', e.target.value)}>
+                                        <option value="none">Aucune</option>
+                                        <option value="tls">STARTTLS (587)</option>
+                                        <option value="ssl">SSL/TLS (465)</option>
+                                    </select>
+                                </Field>
+                                <Field label="Utilisateur">
+                                    <input className={inputCls} value={settings.smtp_user || ''} onChange={e => set('smtp_user', e.target.value)} autoComplete="off" />
+                                </Field>
+                                <Field label="Mot de passe SMTP">
+                                    <input type="password" className={inputCls} value={settings.smtp_pass || ''} onChange={e => set('smtp_pass', e.target.value)} autoComplete="new-password" />
+                                </Field>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-3">
+                                <Field label="Clé API Brevo (v3)">
+                                    <input type="password" className={inputCls} value={settings.api_key || ''} onChange={e => set('api_key', e.target.value)} placeholder="xkeysib-..." autoComplete="new-password" />
+                                </Field>
+                                <Field label="URL de l'API">
+                                    <input className={`${inputCls} font-mono text-xs`} value={settings.api_url || 'https://api.brevo.com/v3/smtp/email'} onChange={e => set('api_url', e.target.value)} />
+                                </Field>
+                            </div>
+                        )}
+                    </Card>
+
+                    <Card title="Expéditeur & pied de page" icon={User}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Field label="Nom de l'expéditeur">
+                                <input className={inputCls} value={settings.sender_name} onChange={e => set('sender_name', e.target.value)} />
+                            </Field>
+                            <Field label="Email de l'expéditeur">
+                                <input className={inputCls} value={settings.sender_email} onChange={e => set('sender_email', e.target.value)} />
+                            </Field>
+                            <div className="sm:col-span-2 pt-2 border-t border-slate-100 text-[10px] font-black text-blue-700 uppercase tracking-wide">Variables du pied de page (mode APM)</div>
+                            <Field label="Ligne 1 (Département)" className="sm:col-span-2">
+                                <input className={inputCls} value={settings.footer_line1 || ''} onChange={e => set('footer_line1', e.target.value)} placeholder="ex: DIRECTION DES SYSTEMES D'INFORMATION" />
+                            </Field>
+                            <Field label="Ligne 2 (Contact)">
+                                <input className={inputCls} value={settings.footer_line2 || ''} onChange={e => set('footer_line2', e.target.value)} placeholder="ex: Assistance Technique" />
+                            </Field>
+                            <Field label="Ligne 3 (Détails)">
+                                <input className={inputCls} value={settings.footer_line3 || ''} onChange={e => set('footer_line3', e.target.value)} placeholder="ex: Téléphone : 01 49 60 29 88" />
+                            </Field>
+                            <Field label="Couleur d'accentuation (pied de page)">
+                                <div className="flex gap-2 items-center">
+                                    <input type="color" className="mt-1 h-9 w-10 shrink-0 rounded border border-slate-300 cursor-pointer bg-white" value={settings.footer_color || '#004a99'} onChange={e => set('footer_color', e.target.value)} />
+                                    <input className={`${inputCls} uppercase font-mono`} value={settings.footer_color || '#004a99'} onChange={e => set('footer_color', e.target.value)} />
+                                </div>
+                            </Field>
+                        </div>
+                    </Card>
+                </div>
+
+                <div className="space-y-4">
+                    <Card title="Test d'envoi" icon={Send}>
+                        <div className="space-y-3">
+                            <p className="text-xs text-slate-500">Envoie un mail de test avec la configuration <b>enregistrée</b>.</p>
+                            <Field label="Destinataire">
+                                <input type="email" className={inputCls} placeholder="test@example.com" value={testEmail} onChange={e => setTestEmail(e.target.value)} />
+                            </Field>
+                            <Button icon={Send} loading={testing} onClick={handleTest} disabled={!testEmail} className="w-full justify-center">Lancer le test</Button>
+                            {statusFrom === 'test' && statusNotice}
+                        </div>
+                    </Card>
+                    <Notice tone="info">
+                        <b className="inline-flex items-center gap-1"><Shield size={12} /> Note proxy :</b> toutes les applications clientes bénéficient d'une configuration de messagerie unifiée et sécurisée.
+                    </Notice>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="px-8 py-6 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center"><Server size={20} /></div>
-                                <div>
-                                    <h3 className="font-bold text-slate-900">Protocole d'envoi</h3>
-                                    <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-0.5">Configuration du relais</p>
-                                </div>
-                            </div>
-                            <div className="flex bg-slate-200/50 p-1 rounded-xl">
-                                <button 
-                                    onClick={() => setSettings({...settings, use_api: 0})}
-                                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${!settings.use_api ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                                >
-                                    Relais SMTP
-                                </button>
-                                <button 
-                                    onClick={() => setSettings({...settings, use_api: 1})}
-                                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${settings.use_api ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                                >
-                                    API Brevo
-                                </button>
-                            </div>
-                        </div>
+            <Card
+                title={<>Enveloppe HTML <code className="hidden sm:inline text-[10px] font-mono font-bold text-slate-400">{'{{content}}'}</code></>}
+                icon={showHtml ? Code : Eye}
+                actions={<Button icon={showHtml ? Eye : Code} onClick={() => setShowHtml(!showHtml)}>{showHtml ? 'Voir le rendu' : 'Voir le code HTML'}</Button>}
+                bodyClassName=""
+            >
+                {showHtml ? (
+                    <textarea
+                        className="block w-full h-[420px] sm:h-[500px] p-3 sm:p-4 font-mono text-xs bg-slate-900 text-blue-100 outline-none resize-y leading-relaxed rounded-b-lg"
+                        value={settings.template_html}
+                        onChange={e => set('template_html', e.target.value)}
+                        spellCheck={false}
+                    />
+                ) : (
+                    <>
+                        <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-wide">Aperçu du rendu final</div>
+                        <iframe title="Mail Preview" srcDoc={getPreviewHtml()} className="block w-full h-[480px] sm:h-[600px] border-none rounded-b-lg" />
+                    </>
+                )}
+            </Card>
 
-                        <div className="p-8">
-                            {!settings.use_api ? (
-                                <div className="grid grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                    <div className="col-span-2 space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Hôte SMTP</label>
-                                        <div className="relative">
-                                            <Globe size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                            <input 
-                                                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                                value={settings.smtp_host || ''} 
-                                                onChange={e => setSettings({...settings, smtp_host: e.target.value})}
-                                                placeholder="ex: smtp.office365.com"
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Port</label>
-                                        <input 
-                                            type="number" 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                            value={settings.smtp_port || 587} 
-                                            onChange={e => setSettings({...settings, smtp_port: parseInt(e.target.value)})}
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Sécurité</label>
-                                        <select 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                            value={settings.smtp_secure || 'tls'} 
-                                            onChange={e => setSettings({...settings, smtp_secure: e.target.value})}
-                                        >
-                                            <option value="none">Aucune</option>
-                                            <option value="tls">STARTTLS (587)</option>
-                                            <option value="ssl">SSL/TLS (465)</option>
-                                        </select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Utilisateur</label>
-                                        <div className="relative">
-                                            <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                            <input 
-                                                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                                value={settings.smtp_user || ''} 
-                                                onChange={e => setSettings({...settings, smtp_user: e.target.value})}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Mot de passe SMTP</label>
-                                        <div className="relative">
-                                            <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                            <input 
-                                                type="password"
-                                                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                                value={settings.smtp_pass || ''} 
-                                                onChange={e => setSettings({...settings, smtp_pass: e.target.value})}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Clé API Brevo (v3)</label>
-                                        <div className="relative">
-                                            <Zap size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-                                            <input 
-                                                type="password"
-                                                className="w-full pl-12 pr-4 py-3 bg-emerald-50/50 border border-emerald-100 rounded-xl outline-none focus:border-emerald-500 transition-all font-medium"
-                                                value={settings.api_key || ''} 
-                                                onChange={e => setSettings({...settings, api_key: e.target.value})}
-                                                placeholder="xkeysib-..."
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">URL de l'API</label>
-                                        <input 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium text-xs font-mono"
-                                            value={settings.api_url || 'https://api.brevo.com/v3/smtp/email'} 
-                                            onChange={e => setSettings({...settings, api_url: e.target.value})}
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="px-8 py-6 border-b border-slate-100 bg-slate-50 flex items-center gap-4">
-                            <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center"><Mail size={20} /></div>
-                            <div>
-                                <h3 className="font-bold text-slate-900">Expéditeur & Template</h3>
-                                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-0.5">Identité visuelle</p>
-                            </div>
-                        </div>
-                        <div className="p-8 space-y-8">
-                            <div className="grid grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Nom de l'expéditeur</label>
-                                    <input 
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                        value={settings.sender_name} 
-                                        onChange={e => setSettings({...settings, sender_name: e.target.value})}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Email de l'expéditeur</label>
-                                    <input 
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                        value={settings.sender_email} 
-                                        onChange={e => setSettings({...settings, sender_email: e.target.value})}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="pt-4 border-t border-slate-100">
-                                <h4 className="text-[11px] font-bold text-emerald-600 uppercase tracking-widest mb-4">Variables du pied de page (Mode APM)</h4>
-                                <div className="grid grid-cols-2 gap-6">
-                                    <div className="col-span-2 space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Ligne 1 (Département)</label>
-                                        <input 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                            value={settings.footer_line1 || ''} 
-                                            onChange={e => setSettings({...settings, footer_line1: e.target.value})}
-                                            placeholder="ex: DIRECTION DES SYSTEMES D'INFORMATION"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Ligne 2 (Contact)</label>
-                                        <input 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                            value={settings.footer_line2 || ''} 
-                                            onChange={e => setSettings({...settings, footer_line2: e.target.value})}
-                                            placeholder="ex: Assistance Technique"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Ligne 3 (Détails)</label>
-                                        <input 
-                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                            value={settings.footer_line3 || ''} 
-                                            onChange={e => setSettings({...settings, footer_line3: e.target.value})}
-                                            placeholder="ex: Téléphone : 01 49 60 29 88"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Couleur d'accentuation (Pied de page)</label>
-                                        <div className="flex gap-4">
-                                            <input 
-                                                type="color"
-                                                className="h-12 w-12 rounded-lg border border-slate-200 cursor-pointer"
-                                                value={settings.footer_color || '#004a99'} 
-                                                onChange={e => setSettings({...settings, footer_color: e.target.value})}
-                                            />
-                                            <input 
-                                                className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium uppercase"
-                                                value={settings.footer_color || '#004a99'} 
-                                                onChange={e => setSettings({...settings, footer_color: e.target.value})}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Enveloppe HTML Global ({"{{content}}"})</label>
-                                    <button 
-                                        type="button"
-                                        onClick={() => setShowHtml(!showHtml)}
-                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all border ${showHtml ? 'bg-blue-600 border-blue-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                                    >
-                                        {showHtml ? <Eye size={12} /> : <Code size={12} />}
-                                        {showHtml ? 'Voir le rendu' : 'Voir le Code HTML'}
-                                    </button>
-                                </div>
-                                <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-inner bg-slate-50">
-                                    {showHtml ? (
-                                        <textarea
-                                            className="w-full h-[500px] p-6 font-mono text-xs bg-slate-900 text-blue-100 outline-none resize-none leading-relaxed"
-                                            value={settings.template_html}
-                                            onChange={e => setSettings({...settings, template_html: e.target.value})}
-                                            spellCheck={false}
-                                        />
-                                    ) : (
-                                        <div className="bg-white border-t border-slate-200">
-                                            <div className="bg-slate-50 px-4 py-2 border-b border-slate-200 flex justify-between items-center">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Aperçu du rendu final</span>
-                                                <div className="flex gap-1.5">
-                                                    <div className="w-2 h-2 rounded-full bg-slate-200" />
-                                                    <div className="w-2 h-2 rounded-full bg-slate-200" />
-                                                    <div className="w-2 h-2 rounded-full bg-slate-200" />
-                                                </div>
-                                            </div>
-                                            <iframe 
-                                                title="Mail Preview"
-                                                srcDoc={getPreviewHtml()} 
-                                                className="w-full h-[600px] border-none"
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end">
-                            <button className="flex items-center gap-2 px-8 py-3 bg-dsihub-red text-white rounded-lg font-bold hover:opacity-90 transition-all shadow-sm" onClick={handleSave} disabled={saving}>
-                                {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                                Enregistrer la configuration
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="space-y-8">
-                    <div className="bg-white p-8 rounded-lg border border-slate-200 shadow-sm">
-                        <h3 className="font-bold text-slate-900 mb-2">Test d'envoi</h3>
-                        <p className="text-sm text-slate-500 mb-6 font-medium">Vérifiez vos paramètres instantanément.</p>
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Destinataire</label>
-                                <input 
-                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 transition-all font-medium"
-                                    placeholder="test@example.com"
-                                    value={testEmail}
-                                    onChange={e => setTestEmail(e.target.value)}
-                                />
-                            </div>
-                            <button className="w-full flex items-center justify-center gap-2 px-6 py-3 border-2 border-dsihub-navy text-dsihub-navy rounded-lg font-bold hover:bg-slate-50 transition-all" onClick={handleTest} disabled={testing || !testEmail}>
-                                {testing ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
-                                Lancer le test
-                            </button>
-                        </div>
-                    </div>
-
-                    {status && (
-                        <div className={`p-6 rounded-3xl flex gap-4 animate-in slide-in-from-top-4 ${status.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
-                            <div className="shrink-0 mt-1">
-                                {status.type === 'success' ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
-                            </div>
-                            <div>
-                                <p className="font-black text-sm">{status.type === 'success' ? 'C\'est prêt !' : 'Oups...'}</p>
-                                <p className="text-xs mt-1 font-medium leading-relaxed">{status.msg}</p>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="bg-dsihub-navy p-8 rounded-lg text-white shadow-sm relative overflow-hidden">
-                        <Shield size={64} className="absolute -right-4 -bottom-4 opacity-10" />
-                        <h4 className="font-bold mb-2 flex items-center gap-2">
-                            <Globe size={18} /> Note Proxy
-                        </h4>
-                        <p className="text-xs text-blue-100 leading-relaxed font-medium">
-                            En utilisant ce proxy, toutes les applications clientes bénéficient d'une configuration de messagerie unifiée et sécurisée.
-                        </p>
-                    </div>
-                </div>
+            <div className="bg-white rounded-lg border border-slate-200 px-3 sm:px-4 py-2.5 flex items-center gap-3 flex-wrap">
+                <div className="flex-1 min-w-0">{statusFrom === 'save' && statusNotice}</div>
+                <Button variant="primary" icon={Save} loading={saving} onClick={handleSave}>Enregistrer la configuration</Button>
             </div>
         </div>
     );

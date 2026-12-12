@@ -8,7 +8,8 @@ const { PUBLIC_COLUMNS } = require('./key_policy');
 const { PERMISSIONS } = require('./permissions');
 const BY_ID = Object.fromEntries(PERMISSIONS.map(p => [p.id, p]));
 const parse = (v) => { try { const r = JSON.parse(v || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } };
-const has = async (db, t) => !!(await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [t]));
+// Les tables de journaux (admin_audit…) sont dans la base attachée `logs`
+const has = async (db, t) => !!(await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? UNION ALL SELECT 1 FROM logs.sqlite_master WHERE type = 'table' AND name = ?", [t, t]).catch(() => db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [t])));
 
 module.exports = function setupKeySheet(app, db, authenticateAdmin) {
     app.get('/api/admin/external/apps/:id/sheet', authenticateAdmin, async (req, res) => {

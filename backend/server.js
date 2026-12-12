@@ -25,7 +25,7 @@ function passwordProblem(username, pw) {
     if (!/[a-z]/i.test(pw) || !/\d/.test(pw)) return 'Mélangez lettres et chiffres';
     return null;
 }
-const PORT = 8001;
+const PORT = Number(process.env.PORT) || 8001;
 // Clé de signature des jetons JWT : variable d'environnement JWT_SECRET, sinon clé
 // aléatoire générée au premier démarrage et conservée dans la base (table app_secrets),
 // pour survivre aux redéploiements. Plus de clé codée en dur (n'importe qui lisant le
@@ -89,10 +89,16 @@ const swaggerDocs = swaggerJsDoc(swaggerOptions);
 // Routes Sophos générées depuis un catalogue : leur doc OpenAPI est produite par le module.
 Object.assign(swaggerDocs.paths = swaggerDocs.paths || {}, require('./routes/sophos').openapiPaths);
 
-app.use(cors());
+app.use(cors({ exposedHeaders: ['X-APM-Backends'] }));
 // 30 Mo : les requêtes IA peuvent embarquer des pièces jointes (images / PDF) en base64.
 app.use(express.json({ limit: '30mb' }));
 app.use('/magapp_img', express.static(path.join(__dirname, 'magapp_img')));
+// Haute disponibilité (cluster/) : chaque réponse de l'API des applications indique les backends
+// actifs (URL publiques, par priorité) pour que les clients puissent basculer seuls.
+app.use('/api/v1', (req, res, next) => {
+    if (app.locals.clusterBackendsHeader) res.setHeader('X-APM-Backends', app.locals.clusterBackendsHeader);
+    next();
+});
 
 // Middleware d'authentification simple (à affiner)
 const authenticateJWT = (req, res, next) => {
@@ -512,6 +518,8 @@ async function startServer() {
     await require('./monthly_report').setupMonthlyReport(app, db, authenticateAdmin);
     require('./key_sheet')(app, db, authenticateAdmin);
     await require('./key_requests')(app, db, { authenticateJWT, authenticateAdmin });
+    // Haute disponibilité : en dernier, une fois toutes les tables créées (déclencheurs de capture).
+    await require('./cluster').setup(app, db, { authenticateAdmin });
 
     app.listen(PORT, () => {
         console.log(`[APM] Backend started on http://localhost:${PORT}`);

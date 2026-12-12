@@ -6,7 +6,7 @@ const normalizeUrl = (url: string) => {
   return normalized.replace(/\/+$/, '');
 };
 
-const isLocalPage = typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
+export const isLocalPage = typeof window === 'undefined' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 const getInitialApiUrl = () => {
   // Console servie par son nginx (prod) : l'API est relayée sur la même adresse (/api).

@@ -3,3 +3,9 @@ npm-debug.log
 *.log
 .git
 .gitignore
+database.sqlite*
+data/
+data-node*/
+backups/
+*.sqlite-wal
+*.sqlite-shm

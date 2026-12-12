@@ -11,9 +11,15 @@ import {
     HelpCircle,
     RefreshCw,
     Zap,
-    Search
+    Search,
+    Save,
+    Cloud,
+    Server,
+    SlidersHorizontal,
+    Cpu
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { PageHeader, Card, Badge, Field, inputCls, Toggle, Button, Notice, Toast, Loading } from '../components/ui';
 
 const API_BASE = `${API_BASE_URL}/api/ai`;
 
@@ -73,26 +79,9 @@ const StatusBadge: React.FC<{ lastTest: AiModel['last_test'] }> = ({ lastTest })
     const title = lastTest.tested_at
         ? `${lastTest.message || ''}\nTesté le ${new Date(lastTest.tested_at).toLocaleString()}`
         : 'Jamais testé';
-
-    if (lastTest.status === 'ok') {
-        return (
-            <span title={title} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">
-                <CheckCircle2 size={14} /> OK
-            </span>
-        );
-    }
-    if (lastTest.status === 'error') {
-        return (
-            <span title={title} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-black">
-                <XCircle size={14} /> Erreur
-            </span>
-        );
-    }
-    return (
-        <span title={title} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-black">
-            <HelpCircle size={14} /> Jamais testé
-        </span>
-    );
+    if (lastTest.status === 'ok') return <Badge tone="emerald" title={title}><CheckCircle2 size={10} /> OK{lastTest.latency_ms != null ? ` · ${lastTest.latency_ms} ms` : ''}</Badge>;
+    if (lastTest.status === 'error') return <Badge tone="rose" title={title}><XCircle size={10} /> Erreur</Badge>;
+    return <Badge tone="slate" title={title}><HelpCircle size={10} /> Jamais testé</Badge>;
 };
 
 const AISettings: React.FC = () => {
@@ -119,6 +108,9 @@ const AISettings: React.FC = () => {
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const [catalogLoading, setCatalogLoading] = useState(false);
     const [catalogError, setCatalogError] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ ok: boolean; msg: string } | null>(null);
+
+    const notify = (ok: boolean, msg: string) => { setToast({ ok, msg }); setTimeout(() => setToast(null), 5000); };
 
     const load = async () => {
         try {
@@ -143,9 +135,9 @@ const AISettings: React.FC = () => {
         try {
             await axios.put(`${API_BASE}/settings`, settings);
             await load();
-            alert('Paramètres IA enregistrés');
+            notify(true, 'Paramètres IA enregistrés');
         } catch (err: any) {
-            alert('Erreur lors de l\'enregistrement : ' + (err.response?.data?.error || err.message));
+            notify(false, 'Erreur lors de l\'enregistrement : ' + (err.response?.data?.error || err.message));
         } finally {
             setSavingSettings(false);
         }
@@ -159,8 +151,9 @@ const AISettings: React.FC = () => {
             await axios.post(`${API_BASE}/models`, newModel);
             setNewModel({ provider: newModel.provider, name: '', model: '' });
             await load();
+            notify(true, 'Modèle ajouté');
         } catch (err: any) {
-            alert('Erreur lors de l\'ajout : ' + (err.response?.data?.error || err.message));
+            notify(false, 'Erreur lors de l\'ajout : ' + (err.response?.data?.error || err.message));
         } finally {
             setAdding(false);
         }
@@ -193,8 +186,9 @@ const AISettings: React.FC = () => {
         try {
             await axios.delete(`${API_BASE}/models/${id}`);
             await load();
+            notify(true, 'Modèle supprimé');
         } catch (err) {
-            alert('Erreur lors de la suppression');
+            notify(false, 'Erreur lors de la suppression');
         }
     };
 
@@ -203,7 +197,7 @@ const AISettings: React.FC = () => {
             await axios.put(`${API_BASE}/models/${m.id}`, { name: m.name, model: m.model, is_active: !m.is_active });
             await load();
         } catch (err) {
-            alert('Erreur lors de la mise à jour');
+            notify(false, 'Erreur lors de la mise à jour');
         }
     };
 
@@ -212,9 +206,10 @@ const AISettings: React.FC = () => {
         try {
             const res = await axios.post(`${API_BASE}/models/${id}/test`);
             await load();
-            if (!res.data.success) alert('Échec du test : ' + res.data.message);
+            if (!res.data.success) notify(false, 'Échec du test : ' + res.data.message);
+            else notify(true, 'Test réussi');
         } catch (err: any) {
-            alert('Erreur réseau ou serveur : ' + (err.response?.data?.message || err.message));
+            notify(false, 'Erreur réseau ou serveur : ' + (err.response?.data?.message || err.message));
         } finally {
             setTestingId(null);
         }
@@ -225,358 +220,216 @@ const AISettings: React.FC = () => {
         try {
             const res = await axios.post(`${API_BASE}/test-all`);
             await load();
-            alert(`${res.data.ok}/${res.data.tested} modèle(s) opérationnel(s)`);
+            notify(res.data.ok === res.data.tested, `${res.data.ok}/${res.data.tested} modèle(s) opérationnel(s)`);
         } catch (err: any) {
-            alert('Erreur lors du test global : ' + (err.response?.data?.error || err.message));
+            notify(false, 'Erreur lors du test global : ' + (err.response?.data?.error || err.message));
         } finally {
             setTestingAll(false);
         }
     };
 
-    if (loading) return (
-        <div className="flex items-center justify-center min-h-[400px]">
-            <Loader2 className="animate-spin text-blue-600" size={48} />
-        </div>
+    if (loading) return <Loading />;
+
+    const activeModels = models.filter(m => m.active);
+    const okModels = activeModels.filter(m => m.last_test.status === 'ok');
+    const errModels = activeModels.filter(m => m.last_test.status === 'error');
+    const serviceTone = activeModels.length === 0 ? 'slate' : errModels.length === 0 && okModels.length === activeModels.length ? 'emerald' : okModels.length === 0 ? 'rose' : 'amber';
+
+    const set = <K extends keyof AiSettings>(k: K, v: AiSettings[K]) => setSettings({ ...settings, [k]: v });
+
+    const testBtn = (m: AiModel) => (
+        <button onClick={() => handleTestModel(m.id)} disabled={testingId === m.id} className="p-2 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded" title="Tester maintenant">
+            {testingId === m.id ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+        </button>
+    );
+    const deleteBtn = (m: AiModel) => (
+        <button onClick={() => handleDeleteModel(m.id)} className="p-2 text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded" title="Supprimer"><Trash2 size={15} /></button>
+    );
+    const providerCell = (m: AiModel) => (
+        <>
+            <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-bold text-slate-800">{m.provider_label}</span>
+                {m.local && <Badge tone="emerald">LOCAL</Badge>}
+            </div>
+            {m.capabilities && m.capabilities.length > 0 && (
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mt-0.5">{m.capabilities.join(' · ')}</div>
+            )}
+        </>
     );
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-3xl font-black text-slate-900">Intelligence Artificielle</h2>
-                    <p className="text-slate-500 mt-2 font-medium">
-                        Paramétrez les fournisseurs IA (Groq, NVIDIA NIM, Ollama) et les IA <strong>locales</strong> (vLLM Qwen3-Omni multimodal, Faster-Whisper STT), puis exposez-les via l'API Ville — mêmes paramètres que l'outil analyse-mail.
-                    </p>
+        <div className="space-y-4 animate-in fade-in duration-300">
+            <PageHeader
+                icon={Bot}
+                title="Intelligence Artificielle"
+                subtitle={<>Fournisseurs IA (Groq, NVIDIA NIM, Ollama) et IA <b>locales</b> (vLLM Qwen3-Omni, Faster-Whisper), exposés via l'API Ville.</>}
+                actions={<>
+                    <Badge tone={serviceTone}>
+                        {activeModels.length === 0 ? 'Aucun modèle actif' : `${okModels.length}/${activeModels.length} modèle(s) actif(s) opérationnel(s)`}
+                    </Badge>
+                    <Button variant="primary" icon={Zap} loading={testingAll} onClick={handleTestAll}>Tester tous les modèles</Button>
+                </>}
+            />
+
+            <Notice tone="info">
+                <span className="inline-flex items-center gap-1 font-bold"><ShieldCheck size={12} /> Surveillance automatique :</span> chaque modèle actif est testé <b>toutes les heures</b>.
+                L'API externe <code className="bg-white border border-slate-200 px-1 rounded">/api/v1/ai/models</code> renvoie l'état du dernier test sans re-tester en direct.
+            </Notice>
+
+            <form onSubmit={handleSaveSettings} className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <Card title="Fournisseurs cloud" icon={Cloud}>
+                        <div className="grid grid-cols-1 gap-3">
+                            <Field label="Clé API Groq">
+                                <input type="password" value={settings.groq_api_key || ''} onChange={e => set('groq_api_key', e.target.value)} className={inputCls} placeholder="gsk_••••••••••••••••" autoComplete="off" />
+                            </Field>
+                            <Field label="Clé API NVIDIA NIM">
+                                <input type="password" value={settings.nvidia_api_key || ''} onChange={e => set('nvidia_api_key', e.target.value)} className={inputCls} placeholder="nvapi-••••••••••••••••" autoComplete="off" />
+                            </Field>
+                        </div>
+                    </Card>
+
+                    <Card title="Ollama" icon={Server} actions={<Toggle checked={!!settings.ollama_enabled} onChange={v => set('ollama_enabled', v ? 1 : 0)} label="Activer Ollama" />}>
+                        <Field label="URL instance Ollama">
+                            <input type="text" value={settings.ollama_url || ''} onChange={e => set('ollama_url', e.target.value)} className={inputCls} placeholder="http://10.103.130.166:11434" />
+                        </Field>
+                    </Card>
+
+                    <Card title={<>vLLM — Qwen3-Omni <Badge tone="emerald">LOCAL</Badge></>} icon={Cpu} actions={<Toggle checked={!!settings.vllm_enabled} onChange={v => set('vllm_enabled', v ? 1 : 0)} label="Activer" />}>
+                        <Field label="Base URL vLLM" hint="LLM multimodal hébergé sur le réseau interne (texte, image, audio). Participe au flux d'interrogation comme les autres fournisseurs.">
+                            <input type="text" value={settings.vllm_url || ''} onChange={e => set('vllm_url', e.target.value)} className={inputCls} placeholder="http://10.103.130.166:8090/v1" />
+                        </Field>
+                    </Card>
+
+                    <Card title={<>Faster-Whisper — STT <Badge tone="emerald">LOCAL</Badge></>} icon={Cpu} actions={<Toggle checked={!!settings.whisper_enabled} onChange={v => set('whisper_enabled', v ? 1 : 0)} label="Activer" />}>
+                        <Field label="Base URL Faster-Whisper" hint={<>Transcription audio hébergée sur le réseau interne. Exposé via <code className="bg-slate-100 px-1 rounded">/api/v1/ai/transcribe</code> (ne répond pas au chat).</>}>
+                            <input type="text" value={settings.whisper_url || ''} onChange={e => set('whisper_url', e.target.value)} className={inputCls} placeholder="http://10.103.130.166:8091/v1" />
+                        </Field>
+                    </Card>
                 </div>
-                <button
-                    onClick={handleTestAll}
-                    disabled={testingAll}
-                    className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-black text-sm shadow-xl shadow-slate-900/10 transition-all active:scale-95"
-                >
-                    {testingAll ? <Loader2 size={18} className="animate-spin" /> : <Zap size={18} />}
-                    <span>TESTER TOUS LES MODÈLES</span>
-                </button>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <form onSubmit={handleSaveSettings} className="lg:col-span-2 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="p-8 space-y-6">
-                        <div className="grid grid-cols-1 gap-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Clé API Groq</label>
-                                <input
-                                    type="password"
-                                    value={settings.groq_api_key || ''}
-                                    onChange={e => setSettings({ ...settings, groq_api_key: e.target.value })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                    placeholder="gsk_••••••••••••••••"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Clé API NVIDIA NIM</label>
-                                <input
-                                    type="password"
-                                    value={settings.nvidia_api_key || ''}
-                                    onChange={e => setSettings({ ...settings, nvidia_api_key: e.target.value })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                    placeholder="nvapi-••••••••••••••••"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">URL instance Ollama</label>
-                                <input
-                                    type="text"
-                                    value={settings.ollama_url || ''}
-                                    onChange={e => setSettings({ ...settings, ollama_url: e.target.value })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                    placeholder="http://10.103.130.166:11434"
-                                />
-                            </div>
-                            <div className="flex items-center gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setSettings({ ...settings, ollama_enabled: settings.ollama_enabled ? 0 : 1 })}
-                                    className={`w-12 h-6 rounded-full transition-all relative ${settings.ollama_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
-                                >
-                                    <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.ollama_enabled ? 'right-1' : 'left-1'}`} />
-                                </button>
-                                <span className="text-sm font-bold text-slate-700">Activer Ollama</span>
-                            </div>
+                <Card title="Requêtes" icon={SlidersHorizontal}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <Field label="Délai d'attente /api/v1/ai/query (secondes)" hint="Augmentez si une IA locale (Ollama) ou un prompt long (ex. résumé de réunion) dépasse le délai par défaut (5 min). Pensez aussi au délai du reverse-proxy éventuel devant cette API.">
+                            <input type="number" min={10} max={1200} step={10}
+                                value={Math.round((settings.query_timeout_ms ?? 300000) / 1000)}
+                                onChange={e => set('query_timeout_ms', (Number(e.target.value) || 300) * 1000)}
+                                className={inputCls} />
+                        </Field>
+                        <Field label="Longueur max de réponse (tokens)" hint="Si une réponse se termine par « ⚠️ Réponse tronquée (limite de longueur atteinte). », augmentez cette valeur. Un modèle local peut monter bien plus haut que ce défaut.">
+                            <input type="number" min={256} max={128000} step={500}
+                                value={settings.max_tokens ?? 16000}
+                                onChange={e => set('max_tokens', Number(e.target.value) || 16000)}
+                                className={inputCls} />
+                        </Field>
+                        <Field label="Modèle par défaut" className="md:col-span-2">
+                            <select value={settings.default_model_id ?? ''} onChange={e => set('default_model_id', e.target.value ? Number(e.target.value) : null)} className={inputCls}>
+                                <option value="">Automatique (premier fournisseur actif)</option>
+                                {models.map(m => (
+                                    <option key={m.id} value={m.id}>{m.provider_label} — {m.name} ({m.model})</option>
+                                ))}
+                            </select>
+                        </Field>
+                    </div>
+                </Card>
 
-                            <div className="pt-2 border-t border-slate-100">
-                                <h4 className="text-xs font-black text-slate-700 uppercase tracking-widest mt-2 mb-1 flex items-center gap-2">
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px]">LOCAL</span>
-                                    vLLM — Qwen3-Omni (LLM multimodal)
-                                </h4>
-                                <p className="text-xs text-slate-400 font-medium mb-3 ml-1">
-                                    LLM multimodal hébergé sur le réseau interne (texte, image, audio). Participe au flux d'interrogation comme les autres fournisseurs.
-                                </p>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Base URL vLLM</label>
-                                    <input
-                                        type="text"
-                                        value={settings.vllm_url || ''}
-                                        onChange={e => setSettings({ ...settings, vllm_url: e.target.value })}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="http://10.103.130.166:8090/v1"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-3 mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setSettings({ ...settings, vllm_enabled: settings.vllm_enabled ? 0 : 1 })}
-                                        className={`w-12 h-6 rounded-full transition-all relative ${settings.vllm_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
-                                    >
-                                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.vllm_enabled ? 'right-1' : 'left-1'}`} />
-                                    </button>
-                                    <span className="text-sm font-bold text-slate-700">Activer vLLM (Qwen3-Omni)</span>
-                                </div>
-                            </div>
+                <div className="flex justify-end">
+                    <Button type="submit" variant="primary" icon={Save} loading={savingSettings}>{savingSettings ? 'Enregistrement…' : 'Enregistrer les paramètres'}</Button>
+                </div>
+            </form>
 
-                            <div className="pt-2 border-t border-slate-100">
-                                <h4 className="text-xs font-black text-slate-700 uppercase tracking-widest mt-2 mb-1 flex items-center gap-2">
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px]">LOCAL</span>
-                                    Faster-Whisper — Transcription audio (STT)
-                                </h4>
-                                <p className="text-xs text-slate-400 font-medium mb-3 ml-1">
-                                    Modèle spécialisé dans la transcription audio, hébergé sur le réseau interne. Exposé via <code className="bg-slate-100 px-1 rounded">/api/v1/ai/transcribe</code> (ne répond pas au chat).
-                                </p>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Base URL Faster-Whisper</label>
-                                    <input
-                                        type="text"
-                                        value={settings.whisper_url || ''}
-                                        onChange={e => setSettings({ ...settings, whisper_url: e.target.value })}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="http://10.103.130.166:8091/v1"
-                                    />
+            <Card title={<>Modèles configurés <span className="text-[10px] font-black text-slate-400">{models.length}</span></>} icon={Bot} bodyClassName="">
+                {/* Ordinateur : tableau */}
+                <table data-desktop-only className="hidden md:table w-full text-xs">
+                    <thead className="text-[10px] uppercase text-slate-400 font-black bg-slate-50/60">
+                        <tr>
+                            <th className="text-left px-3 py-2">Fournisseur</th>
+                            <th className="text-left px-2">Nom</th>
+                            <th className="text-left px-2">Modèle technique</th>
+                            <th className="text-left px-2">Actif</th>
+                            <th className="text-left px-2">Dernier test</th>
+                            <th className="text-right px-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {models.map(m => (
+                            <tr key={m.id} className={`border-t border-slate-100 hover:bg-slate-50 ${!m.active ? 'opacity-50' : ''}`}>
+                                <td className="px-3 py-2">{providerCell(m)}</td>
+                                <td className="px-2 font-bold text-slate-900">
+                                    <div className="flex items-center gap-1.5 flex-wrap">{m.name}{m.is_default && <Badge tone="blue">DÉFAUT</Badge>}</div>
+                                </td>
+                                <td className="px-2 font-mono text-[11px] text-slate-500 max-w-[260px] truncate" title={m.model}>{m.model}</td>
+                                <td className="px-2"><Toggle checked={!!m.is_active} onChange={() => handleToggleActive(m)} /></td>
+                                <td className="px-2"><StatusBadge lastTest={m.last_test} /></td>
+                                <td className="px-3"><div className="flex items-center justify-end gap-0.5">{testBtn(m)}{deleteBtn(m)}</div></td>
+                            </tr>
+                        ))}
+                        {models.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-400 italic">Aucun modèle configuré pour l'instant</td></tr>}
+                    </tbody>
+                </table>
+
+                {/* Smartphone : cartes */}
+                <div className="md:hidden divide-y divide-slate-100">
+                    {models.map(m => (
+                        <div key={m.id} className={`p-3 space-y-1.5 ${!m.active ? 'opacity-50' : ''}`}>
+                            <div className="flex items-start gap-2">
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-bold text-sm text-slate-900">{m.name}</span>
+                                        {m.is_default && <Badge tone="blue">DÉFAUT</Badge>}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 truncate" title={m.model}>{m.model}</div>
                                 </div>
-                                <div className="flex items-center gap-3 mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setSettings({ ...settings, whisper_enabled: settings.whisper_enabled ? 0 : 1 })}
-                                        className={`w-12 h-6 rounded-full transition-all relative ${settings.whisper_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
-                                    >
-                                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.whisper_enabled ? 'right-1' : 'left-1'}`} />
-                                    </button>
-                                    <span className="text-sm font-bold text-slate-700">Activer Faster-Whisper (STT)</span>
-                                </div>
+                                <Toggle checked={!!m.is_active} onChange={() => handleToggleActive(m)} />
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">
-                                    Délai d'attente /api/v1/ai/query (secondes)
-                                </label>
-                                <input
-                                    type="number"
-                                    min={10}
-                                    max={1200}
-                                    step={10}
-                                    value={Math.round((settings.query_timeout_ms ?? 300000) / 1000)}
-                                    onChange={e => setSettings({ ...settings, query_timeout_ms: (Number(e.target.value) || 300) * 1000 })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                />
-                                <p className="text-xs text-slate-400 font-medium ml-1">
-                                    Augmentez cette valeur si une IA locale (Ollama) ou un prompt long (ex. résumé de réunion) dépasse le délai par défaut (5 min). Pensez aussi au délai du reverse-proxy éventuel devant cette API.
-                                </p>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">
-                                    Longueur max de réponse (tokens)
-                                </label>
-                                <input
-                                    type="number"
-                                    min={256}
-                                    max={128000}
-                                    step={500}
-                                    value={settings.max_tokens ?? 16000}
-                                    onChange={e => setSettings({ ...settings, max_tokens: Number(e.target.value) || 16000 })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                />
-                                <p className="text-xs text-slate-400 font-medium ml-1">
-                                    Si une réponse se termine par « ⚠️ Réponse tronquée (limite de longueur atteinte). », augmentez cette valeur. Sans lien avec un coût API à limiter — un modèle local (ex. matériel dédié) peut monter beaucoup plus haut que ce défaut.
-                                </p>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Modèle par défaut</label>
-                                <select
-                                    value={settings.default_model_id ?? ''}
-                                    onChange={e => setSettings({ ...settings, default_model_id: e.target.value ? Number(e.target.value) : null })}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                >
-                                    <option value="">Automatique (premier fournisseur actif)</option>
-                                    {models.map(m => (
-                                        <option key={m.id} value={m.id}>{m.provider_label} — {m.name} ({m.model})</option>
-                                    ))}
-                                </select>
+                            <div className="text-xs">{providerCell(m)}</div>
+                            <div className="flex items-center gap-2">
+                                <StatusBadge lastTest={m.last_test} />
+                                <div className="ml-auto flex items-center gap-0.5">{testBtn(m)}{deleteBtn(m)}</div>
                             </div>
                         </div>
-                    </div>
-                    <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
-                        <button
-                            type="submit"
-                            disabled={savingSettings}
-                            className="bg-slate-900 hover:bg-slate-800 text-white px-8 py-3.5 rounded-2xl font-black text-sm shadow-xl shadow-slate-900/10 transition-all active:scale-95"
-                        >
-                            {savingSettings ? 'ENREGISTREMENT...' : 'SAUVEGARDER'}
-                        </button>
-                    </div>
-                </form>
-
-                <div className="space-y-6">
-                    <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-lg text-white shadow-xl shadow-blue-500/20">
-                        <ShieldCheck size={32} className="mb-4 text-blue-200" />
-                        <h3 className="text-xl font-black mb-2">Surveillance automatique</h3>
-                        <p className="text-blue-100 text-sm leading-relaxed font-medium">
-                            Chaque modèle actif est testé automatiquement <strong>toutes les heures</strong>. L'API externe
-                            <code className="mx-1 bg-white/20 px-1.5 py-0.5 rounded text-xs">/api/v1/ai/models</code>
-                            renvoie l'état du dernier test sans re-tester en direct.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-8 border-b border-slate-100 bg-slate-50/50">
-                    <h3 className="text-lg font-black text-slate-900">Modèles configurés</h3>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Un ou plusieurs modèles nommés par fournisseur</p>
+                    ))}
+                    {models.length === 0 && <p className="p-6 text-center text-xs text-slate-400 italic">Aucun modèle configuré pour l'instant</p>}
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
-                                <th className="p-4">Fournisseur</th>
-                                <th className="p-4">Nom</th>
-                                <th className="p-4">Modèle technique</th>
-                                <th className="p-4">Actif</th>
-                                <th className="p-4">Défaut</th>
-                                <th className="p-4">Dernier test</th>
-                                <th className="p-4"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                            {models.map(m => (
-                                <tr key={m.id} className={!m.active ? 'opacity-50' : ''}>
-                                    <td className="p-4 font-black text-slate-700">
-                                        <div className="flex items-center gap-2">
-                                            {m.provider_label}
-                                            {m.local && <span className="text-[9px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">LOCAL</span>}
-                                        </div>
-                                        {m.capabilities && m.capabilities.length > 0 && (
-                                            <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">{m.capabilities.join(' · ')}</div>
-                                        )}
-                                    </td>
-                                    <td className="p-4 font-bold">{m.name}</td>
-                                    <td className="p-4 font-mono text-xs text-slate-500">{m.model}</td>
-                                    <td className="p-4">
-                                        <button
-                                            onClick={() => handleToggleActive(m)}
-                                            className={`w-10 h-5 rounded-full transition-all relative ${m.is_active ? 'bg-blue-600' : 'bg-slate-300'}`}
-                                        >
-                                            <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${m.is_active ? 'right-0.5' : 'left-0.5'}`} />
-                                        </button>
-                                    </td>
-                                    <td className="p-4">{m.is_default && <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-full">DÉFAUT</span>}</td>
-                                    <td className="p-4"><StatusBadge lastTest={m.last_test} /></td>
-                                    <td className="p-4">
-                                        <div className="flex items-center gap-2 justify-end">
-                                            <button
-                                                onClick={() => handleTestModel(m.id)}
-                                                disabled={testingId === m.id}
-                                                className="p-2 hover:bg-slate-100 rounded-xl text-slate-500 hover:text-blue-600 transition-all"
-                                                title="Tester maintenant"
-                                            >
-                                                {testingId === m.id ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-                                            </button>
-                                            <button
-                                                onClick={() => handleDeleteModel(m.id)}
-                                                className="p-2 hover:bg-rose-50 rounded-xl text-slate-400 hover:text-rose-600 transition-all"
-                                                title="Supprimer"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                            {models.length === 0 && (
-                                <tr>
-                                    <td colSpan={7} className="p-10 text-center text-slate-400 font-bold">
-                                        <Bot size={40} className="mx-auto mb-3 text-slate-200" />
-                                        Aucun modèle configuré pour l'instant
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                <form onSubmit={handleAddModel} className="p-3 sm:p-4 bg-slate-50/60 border-t border-slate-100 space-y-3">
+                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-wide flex items-center gap-1.5"><Plus size={12} /> Ajouter un modèle</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-3 items-end">
+                        <Field label="Fournisseur">
+                            <select
+                                value={newModel.provider}
+                                onChange={e => {
+                                    setNewModel({ ...newModel, provider: e.target.value });
+                                    setCatalog(null);
+                                    setCatalogError(null);
+                                }}
+                                className={inputCls}
+                            >
+                                {PROVIDER_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                            </select>
+                        </Field>
+                        <Field label="Nom">
+                            <input type="text" value={newModel.name} onChange={e => setNewModel({ ...newModel, name: e.target.value })} placeholder="Rapide" className={inputCls} />
+                        </Field>
+                        <Field label="Identifiant technique" className="sm:col-span-2 lg:col-span-1">
+                            <input type="text" value={newModel.model} onChange={e => setNewModel({ ...newModel, model: e.target.value })} placeholder="llama-3.1-8b-instant" className={`${inputCls} font-mono`} />
+                        </Field>
+                        <div className="flex gap-2 flex-wrap sm:col-span-2 lg:col-span-1">
+                            <Button type="button" icon={Search} loading={catalogLoading} onClick={handleFetchCatalog} title="Interroger l'API du fournisseur pour lister les modèles disponibles">Modèles dispo</Button>
+                            <Button type="submit" variant="primary" icon={Plus} loading={adding}>Ajouter</Button>
+                        </div>
+                    </div>
 
-                <form onSubmit={handleAddModel} className="p-6 bg-slate-50 border-t border-slate-100 flex flex-wrap items-end gap-4">
-                    <div className="space-y-1">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Fournisseur</label>
-                        <select
-                            value={newModel.provider}
-                            onChange={e => {
-                                setNewModel({ ...newModel, provider: e.target.value });
-                                setCatalog(null);
-                                setCatalogError(null);
-                            }}
-                            className="bg-white border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:border-blue-500 font-bold text-sm"
-                        >
-                            {PROVIDER_OPTIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                        </select>
-                    </div>
-                    <div className="space-y-1 flex-1 min-w-[160px]">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Nom</label>
-                        <input
-                            type="text"
-                            value={newModel.name}
-                            onChange={e => setNewModel({ ...newModel, name: e.target.value })}
-                            placeholder="Rapide"
-                            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:border-blue-500 font-bold text-sm"
-                        />
-                    </div>
-                    <div className="space-y-1 flex-1 min-w-[220px]">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Identifiant technique</label>
-                        <input
-                            type="text"
-                            value={newModel.model}
-                            onChange={e => setNewModel({ ...newModel, model: e.target.value })}
-                            placeholder="llama-3.1-8b-instant"
-                            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-4 outline-none focus:border-blue-500 font-bold text-sm font-mono"
-                        />
-                    </div>
-                    <button
-                        type="button"
-                        onClick={handleFetchCatalog}
-                        disabled={catalogLoading}
-                        title="Interroger l'API du fournisseur pour lister les modèles disponibles"
-                        className="flex items-center gap-2 bg-white border border-slate-200 hover:border-blue-400 text-slate-600 hover:text-blue-600 px-5 py-2.5 rounded-xl font-black text-sm transition-all active:scale-95"
-                    >
-                        {catalogLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
-                        <span>MODÈLES DISPO</span>
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={adding}
-                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl font-black text-sm transition-all active:scale-95"
-                    >
-                        {adding ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-                        <span>AJOUTER</span>
-                    </button>
-
-                    {catalogError && (
-                        <p className="w-full basis-full text-xs font-bold text-rose-600 ml-1">{catalogError}</p>
-                    )}
+                    {catalogError && <Notice tone="error">{catalogError}</Notice>}
 
                     {catalog && (
-                        <div className="w-full basis-full space-y-2">
-                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">
+                        <div className="space-y-2">
+                            <div className="text-[10px] font-black text-slate-500 uppercase tracking-wide">
                                 {catalog.length > 0
                                     ? `${catalog.length} modèle(s) disponible(s) chez ${PROVIDER_OPTIONS.find(p => p.id === newModel.provider)?.label} — cliquez pour choisir`
                                     : 'Aucun modèle retourné par le fournisseur'}
-                            </label>
-                            <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto p-1">
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
                                 {catalog.map(m => {
                                     const meta = [
                                         m.context_length ? `contexte ${m.context_length.toLocaleString()}` : null,
@@ -591,10 +444,10 @@ const AISettings: React.FC = () => {
                                             key={m.id}
                                             type="button"
                                             onClick={() => setNewModel({ ...newModel, model: m.id, name: newModel.name || m.id })}
-                                            className={`text-left px-3 py-2 rounded-xl border transition-all ${newModel.model === m.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}
+                                            className={`min-w-0 text-left px-2.5 py-1.5 rounded-md border ${newModel.model === m.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}
                                         >
-                                            <div className="font-mono text-xs font-bold text-slate-700">{m.id}</div>
-                                            {meta && <div className="text-[10px] text-slate-400 font-medium mt-0.5">{meta}</div>}
+                                            <div className="font-mono text-[11px] font-bold text-slate-700 truncate" title={m.id}>{m.id}</div>
+                                            {meta && <div className="text-[10px] text-slate-400 truncate" title={meta}>{meta}</div>}
                                         </button>
                                     );
                                 })}
@@ -602,7 +455,9 @@ const AISettings: React.FC = () => {
                         </div>
                     )}
                 </form>
-            </div>
+            </Card>
+
+            <Toast toast={toast} />
         </div>
     );
 };

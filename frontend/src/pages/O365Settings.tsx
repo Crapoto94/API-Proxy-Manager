@@ -1,18 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { 
-  Mail, 
-  Settings, 
-  ShieldCheck, 
-  RefreshCw, 
-  Clock, 
-  User, 
-  ChevronRight,
-  Loader2,
-  AlertTriangle,
-  X
-} from 'lucide-react';
+import { Mail, Settings, ShieldCheck, RefreshCw, Clock, User, ChevronRight, Loader2, AlertTriangle, Save } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { PageHeader, Card, Badge, Field, inputCls, Toggle, Button, Sheet, Notice, Toast, Loading, Tabs } from '../components/ui';
 
 const API_BASE = `${API_BASE_URL}/api/o365`;
 
@@ -44,10 +34,15 @@ const O365Settings: React.FC = () => {
     });
     const [messages, setMessages] = useState<Message[]>([]);
     const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [testLoading, setTestLoading] = useState(false);
+    const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
     const [refreshLoading, setRefreshLoading] = useState(false);
     const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
     const [messageLoading, setMessageLoading] = useState(false);
+    const [toast, setToast] = useState<{ ok: boolean; msg: string } | null>(null);
+
+    const notify = (ok: boolean, msg: string) => { setToast({ ok, msg }); setTimeout(() => setToast(null), 4000); };
 
     useEffect(() => {
         fetchSettings();
@@ -84,25 +79,29 @@ const O365Settings: React.FC = () => {
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        setSaving(true);
         try {
             await axios.put(`${API_BASE}/settings`, settings);
-            alert('Paramètres enregistrés');
+            notify(true, 'Paramètres enregistrés');
         } catch (err) {
-            alert('Erreur lors de l\'enregistrement');
+            notify(false, 'Erreur lors de l\'enregistrement');
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleTest = async () => {
         setTestLoading(true);
+        setTestResult(null);
         try {
             const res = await axios.post(`${API_BASE}/test`);
             if (res.data.success) {
-                alert(res.data.message);
+                setTestResult({ ok: true, msg: res.data.message });
             } else {
-                alert('Échec du test : ' + res.data.error);
+                setTestResult({ ok: false, msg: 'Échec du test : ' + res.data.error });
             }
         } catch (err: any) {
-            alert('Erreur réseau ou serveur : ' + (err.response?.data?.message || err.message));
+            setTestResult({ ok: false, msg: 'Erreur réseau ou serveur : ' + (err.response?.data?.message || err.message) });
         } finally {
             setTestLoading(false);
         }
@@ -114,244 +113,155 @@ const O365Settings: React.FC = () => {
             const res = await axios.get(`${API_BASE}/messages/${id}`);
             setSelectedMessage(res.data);
         } catch (err) {
-            alert('Erreur lors de la lecture du message');
+            notify(false, 'Erreur lors de la lecture du message');
         } finally {
             setMessageLoading(false);
         }
     };
 
-    if (loading) return (
-        <div className="flex items-center justify-center min-h-[400px]">
-            <Loader2 className="animate-spin text-blue-600" size={48} />
-        </div>
-    );
+    if (loading) return <Loading />;
+
+    const configured = !!(settings.tenant_id && settings.client_id && settings.mailbox);
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-3xl font-black text-slate-900">Messagerie Office 365</h2>
-                    <p className="text-slate-500 mt-2 font-medium">Consultez et moissonnez vos boîtes mail via Microsoft Graph API</p>
-                </div>
-            </div>
+        <div className="space-y-4 animate-in fade-in duration-300">
+            <PageHeader
+                icon={Mail}
+                title="Messagerie Office 365"
+                subtitle="Consultez et moissonnez vos boîtes mail via Microsoft Graph API"
+                actions={<>
+                    <Badge tone={settings.is_enabled ? 'emerald' : 'slate'}>{settings.is_enabled ? 'Activé' : 'Désactivé'}</Badge>
+                    <Badge tone={configured ? 'blue' : 'amber'}>{configured ? 'Configuré' : 'Non configuré'}</Badge>
+                </>}
+            />
 
-            <div className="flex gap-1 p-1 bg-slate-200/50 rounded-2xl w-fit">
-                <button 
-                    onClick={() => setActiveTab('config')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'config' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                    <Settings size={18} />
-                    <span>Configuration</span>
-                </button>
-                <button 
-                    onClick={() => setActiveTab('inbox')}
-                    className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'inbox' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                    <Mail size={18} />
-                    <span>Boîte de réception</span>
-                </button>
-            </div>
+            <Tabs value={activeTab} onChange={setActiveTab} tabs={[
+                { id: 'config', label: 'Configuration', icon: Settings },
+                { id: 'inbox', label: 'Boîte de réception', icon: Mail },
+            ]} />
 
             {activeTab === 'config' ? (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <form onSubmit={handleSave} className="lg:col-span-2 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="p-8 space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tenant ID (Directory)</label>
-                                    <input 
-                                        type="text" 
-                                        value={settings.tenant_id}
-                                        onChange={e => setSettings({...settings, tenant_id: e.target.value})}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="00000000-0000-0000-0000-000000000000"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Client ID (Application)</label>
-                                    <input 
-                                        type="text" 
-                                        value={settings.client_id}
-                                        onChange={e => setSettings({...settings, client_id: e.target.value})}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="00000000-0000-0000-0000-000000000000"
-                                    />
-                                </div>
-                                <div className="space-y-2 md:col-span-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Client Secret</label>
-                                    <input 
-                                        type="password" 
-                                        value={settings.client_secret}
-                                        onChange={e => setSettings({...settings, client_secret: e.target.value})}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="••••••••••••••••"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Adresse Mailbox à surveiller</label>
-                                    <input 
-                                        type="email" 
-                                        value={settings.mailbox}
-                                        onChange={e => setSettings({...settings, mailbox: e.target.value})}
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 outline-none focus:border-blue-500 transition-all font-bold text-sm"
-                                        placeholder="mailbox@votre-domaine.com"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-3 pt-6">
-                                    <button 
-                                        type="button"
-                                        onClick={() => setSettings({...settings, is_enabled: settings.is_enabled ? 0 : 1})}
-                                        className={`w-12 h-6 rounded-full transition-all relative ${settings.is_enabled ? 'bg-blue-600' : 'bg-slate-300'}`}
-                                    >
-                                        <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${settings.is_enabled ? 'right-1' : 'left-1'}`} />
-                                    </button>
-                                    <span className="text-sm font-bold text-slate-700">Activer le moissonnage</span>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <form onSubmit={handleSave} className="lg:col-span-2">
+                        <Card title="Application Entra ID" icon={Settings}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <Field label="Tenant ID (Directory)">
+                                    <input type="text" value={settings.tenant_id} onChange={e => setSettings({ ...settings, tenant_id: e.target.value })}
+                                        className={`${inputCls} font-mono`} placeholder="00000000-0000-0000-0000-000000000000" />
+                                </Field>
+                                <Field label="Client ID (Application)">
+                                    <input type="text" value={settings.client_id} onChange={e => setSettings({ ...settings, client_id: e.target.value })}
+                                        className={`${inputCls} font-mono`} placeholder="00000000-0000-0000-0000-000000000000" />
+                                </Field>
+                                <Field label="Client Secret" className="md:col-span-2">
+                                    <input type="password" value={settings.client_secret} onChange={e => setSettings({ ...settings, client_secret: e.target.value })}
+                                        className={inputCls} placeholder="••••••••••••••••" autoComplete="new-password" />
+                                </Field>
+                                <Field label="Adresse Mailbox à surveiller">
+                                    <input type="email" value={settings.mailbox} onChange={e => setSettings({ ...settings, mailbox: e.target.value })}
+                                        className={inputCls} placeholder="mailbox@votre-domaine.com" />
+                                </Field>
+                                <div className="flex items-end pb-2">
+                                    <Toggle checked={!!settings.is_enabled} onChange={v => setSettings({ ...settings, is_enabled: v ? 1 : 0 })} label="Activer le moissonnage" />
                                 </div>
                             </div>
-                        </div>
-                        <div className="p-8 bg-slate-50 border-t border-slate-100 flex gap-4">
-                            <button 
-                                type="submit" 
-                                className="bg-slate-900 hover:bg-slate-800 text-white px-8 py-3.5 rounded-2xl font-black text-sm shadow-xl shadow-slate-900/10 transition-all active:scale-95"
-                            >
-                                SAUVEGARDER
-                            </button>
-                            <button 
-                                type="button"
-                                onClick={handleTest}
-                                disabled={testLoading}
-                                className="flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 px-8 py-3.5 rounded-2xl font-black text-sm transition-all"
-                            >
-                                {testLoading ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />}
-                                <span>TESTER LA CONNEXION</span>
-                            </button>
-                        </div>
+                            {testResult && <div className="mt-3"><Notice tone={testResult.ok ? 'ok' : 'error'}>{testResult.msg}</Notice></div>}
+                            <div className="mt-4 pt-3 border-t border-slate-100 flex gap-2 flex-wrap">
+                                <Button type="submit" variant="primary" icon={Save} loading={saving}>Enregistrer</Button>
+                                <Button type="button" icon={ShieldCheck} onClick={handleTest} loading={testLoading}>Tester la connexion</Button>
+                            </div>
+                        </Card>
                     </form>
 
-                    <div className="space-y-6">
-                        <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 rounded-lg text-white shadow-xl shadow-blue-500/20">
-                            <ShieldCheck size={32} className="mb-4 text-blue-200" />
-                            <h3 className="text-xl font-black mb-2">Sécurité Azure AD</h3>
-                            <p className="text-blue-100 text-sm leading-relaxed font-medium">
-                                Configurez une **App Registration** dans votre tenant Entra ID (Azure AD) avec les permissions suivantes :
-                            </p>
-                            <ul className="mt-4 space-y-2 text-xs font-bold text-white/90">
-                                <li className="flex items-center gap-2"><div className="w-1 h-1 bg-white rounded-full" /> Mail.Read (Application)</li>
-                                <li className="flex items-center gap-2"><div className="w-1 h-1 bg-white rounded-full" /> User.Read.All (Application)</li>
-                            </ul>
+                    <Card title="Sécurité Azure AD" icon={ShieldCheck} className="h-fit">
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                            Configurez une <b>App Registration</b> dans votre tenant Entra ID (Azure AD) avec les permissions suivantes :
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                            <Badge tone="blue">Mail.Read (Application)</Badge>
+                            <Badge tone="blue">User.Read.All (Application)</Badge>
                         </div>
-                    </div>
+                    </Card>
                 </div>
             ) : (
-                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
-                    <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                        <div>
-                            <h3 className="text-lg font-black text-slate-900">Messages Récents</h3>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Dernières transactions détectées</p>
+                <Card
+                    title="Messages récents"
+                    icon={Mail}
+                    actions={<Button icon={RefreshCw} onClick={fetchMessages} loading={refreshLoading} title="Actualiser">Actualiser</Button>}
+                    bodyClassName=""
+                >
+                    {!settings.is_enabled ? (
+                        <div className="p-10 text-center space-y-2">
+                            <AlertTriangle size={32} className="mx-auto text-amber-500" />
+                            <h4 className="text-sm font-black text-slate-700">Service désactivé</h4>
+                            <p className="text-xs text-slate-500">Activez le service dans l'onglet Configuration</p>
                         </div>
-                        <button 
-                            onClick={fetchMessages}
-                            disabled={refreshLoading}
-                            className="p-3 hover:bg-white rounded-2xl text-slate-600 border border-transparent hover:border-slate-200 transition-all shadow-sm"
-                        >
-                            <RefreshCw size={20} className={refreshLoading ? 'animate-spin' : ''} />
-                        </button>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto">
-                        {!settings.is_enabled ? (
-                            <div className="p-20 text-center space-y-4 grayscale opacity-50">
-                                <AlertTriangle size={64} className="mx-auto text-amber-500" />
-                                <h4 className="text-xl font-black">Service Désactivé</h4>
-                                <p className="text-sm font-medium text-slate-500">Activez le service dans l'onglet Configuration</p>
-                            </div>
-                        ) : messages.length === 0 ? (
-                            <div className="p-20 text-center space-y-4">
-                                <Mail size={64} className="mx-auto text-slate-200" />
-                                <h4 className="text-xl font-black text-slate-300">Aucun message trouvé</h4>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-slate-50">
-                                {messages.map(msg => (
-                                    <div 
-                                        key={msg.id} 
-                                        onClick={() => readMessage(msg.id)}
-                                        className="p-6 flex items-center justify-between hover:bg-slate-50/80 cursor-pointer transition-all group"
-                                    >
-                                        <div className="flex items-center gap-6 min-w-0">
-                                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-all ${msg.isRead ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-600 shadow-sm'}`}>
-                                                <Mail size={20} />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <h4 className={`text-sm font-black truncate ${msg.isRead ? 'text-slate-600' : 'text-slate-900'}`}>{msg.subject}</h4>
-                                                <div className="flex items-center gap-4 mt-1">
-                                                    <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                                                        <User size={12} />
-                                                        {msg.from?.emailAddress?.name || 'Inconnu'}
-                                                    </span>
-                                                    <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                                                        <Clock size={12} />
-                                                        {new Date(msg.receivedDateTime).toLocaleString()}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-4 pl-4">
-                                            {!msg.isRead && <div className="w-2.5 h-2.5 rounded-full bg-blue-600 shadow-lg shadow-blue-500/50" />}
-                                            <ChevronRight className="text-slate-300 group-hover:text-blue-600 group-hover:translate-x-1 transition-all" />
+                    ) : messages.length === 0 ? (
+                        <div className="p-10 text-center space-y-2">
+                            <Mail size={32} className="mx-auto text-slate-300" />
+                            <h4 className="text-sm font-bold text-slate-400">{refreshLoading ? 'Chargement…' : 'Aucun message trouvé'}</h4>
+                        </div>
+                    ) : (
+                        <div className="divide-y divide-slate-100">
+                            {messages.map(msg => (
+                                <button
+                                    key={msg.id}
+                                    onClick={() => readMessage(msg.id)}
+                                    className="w-full text-left px-3 sm:px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 group"
+                                >
+                                    <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${msg.isRead ? 'bg-slate-100 text-slate-400' : 'bg-blue-50 text-blue-600'}`}>
+                                        <Mail size={15} />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className={`text-sm truncate ${msg.isRead ? 'font-medium text-slate-600' : 'font-black text-slate-900'}`}>{msg.subject || '(sans objet)'}</div>
+                                        <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] text-slate-500">
+                                            <span className="flex items-center gap-1 min-w-0 truncate"><User size={11} className="shrink-0" />{msg.from?.emailAddress?.name || 'Inconnu'}</span>
+                                            <span className="flex items-center gap-1 whitespace-nowrap"><Clock size={11} />{new Date(msg.receivedDateTime).toLocaleString('fr-FR')}</span>
                                         </div>
                                     </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                                    {!msg.isRead && <Badge tone="blue">non lu</Badge>}
+                                    <ChevronRight size={16} className="text-slate-300 group-hover:text-blue-600 shrink-0" />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </Card>
             )}
 
-            {/* Message Viewer Modal */}
             {selectedMessage && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 animate-in fade-in duration-300">
-                    <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-md" onClick={() => setSelectedMessage(null)}></div>
-                    <div className="bg-white w-full max-w-4xl max-h-[85vh] rounded-lg shadow-2xl relative overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
-                        <div className="p-8 border-b border-slate-100 flex items-start justify-between bg-slate-50/50 shrink-0">
-                            <div>
-                                <h3 className="text-2xl font-black text-slate-900">{selectedMessage.subject}</h3>
-                                <div className="flex items-center gap-4 mt-3">
-                                    <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">
-                                        <User size={14} className="text-blue-500" />
-                                        {selectedMessage.from?.emailAddress?.name} ({selectedMessage.from?.emailAddress?.address})
-                                    </div>
-                                    <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">
-                                        <Clock size={14} className="text-blue-500" />
-                                        {new Date(selectedMessage.receivedDateTime).toLocaleString()}
-                                    </div>
-                                </div>
-                            </div>
-                            <button onClick={() => setSelectedMessage(null)} className="p-4 hover:bg-white rounded-2xl text-slate-400 hover:text-slate-900 transition-all border border-transparent hover:border-slate-200">
-                                <X size={24} />
-                            </button>
-                        </div>
-                        <div className="flex-1 overflow-y-auto p-10">
-                            {selectedMessage.body?.contentType === 'html' ? (
-                                <div 
-                                    className="prose prose-slate max-w-none font-medium text-slate-800"
-                                    dangerouslySetInnerHTML={{ __html: selectedMessage.body.content }} 
-                                />
-                            ) : (
-                                <pre className="whitespace-pre-wrap font-sans font-medium text-slate-800 leading-relaxed">
-                                    {selectedMessage.body?.content}
-                                </pre>
-                            )}
-                        </div>
+                <Sheet wide title={selectedMessage.subject || '(sans objet)'} onClose={() => setSelectedMessage(null)}>
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5 border border-slate-200 rounded px-2 py-1 text-slate-600 min-w-0 max-w-full">
+                            <User size={12} className="text-blue-600 shrink-0" />
+                            <span className="truncate">{selectedMessage.from?.emailAddress?.name} ({selectedMessage.from?.emailAddress?.address})</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 border border-slate-200 rounded px-2 py-1 text-slate-600">
+                            <Clock size={12} className="text-blue-600" />
+                            {new Date(selectedMessage.receivedDateTime).toLocaleString('fr-FR')}
+                        </span>
                     </div>
-                </div>
+                    <div className="overflow-x-auto">
+                        {selectedMessage.body?.contentType === 'html' ? (
+                            <div
+                                className="prose prose-slate prose-sm max-w-none text-slate-800 break-words"
+                                dangerouslySetInnerHTML={{ __html: selectedMessage.body.content }}
+                            />
+                        ) : (
+                            <pre className="whitespace-pre-wrap break-words font-sans text-sm text-slate-800 leading-relaxed">
+                                {selectedMessage.body?.content}
+                            </pre>
+                        )}
+                    </div>
+                </Sheet>
             )}
 
             {messageLoading && (
-                <div className="fixed inset-0 z-[110] bg-white/50 backdrop-blur-sm flex items-center justify-center">
-                    <Loader2 className="animate-spin text-blue-600" size={48} />
+                <div className="fixed inset-0 z-[55] bg-white/50 flex items-center justify-center">
+                    <Loader2 className="animate-spin text-blue-600" size={32} />
                 </div>
             )}
+
+            <Toast toast={toast} />
         </div>
     );
 };

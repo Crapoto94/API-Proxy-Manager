@@ -119,6 +119,7 @@ async function setupMonthlyReport(app, db, authenticateAdmin) {
     });
     // Toutes les heures : le 1er du mois à partir de 8 h (Paris), envoi du rapport du mois écoulé s'il n'est pas déjà parti
     const tick = async () => {
+        if (app.locals.isLeader && !app.locals.isLeader()) return;   // plusieurs backends (cluster/) : seul le leader envoie le rapport
         const p = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', hour: 'numeric', hour12: false }).formatToParts(new Date());
         const day = Number(p.find(x => x.type === 'day').value), hour = Number(p.find(x => x.type === 'hour').value);
         if (day !== 1 || hour < 8) return;

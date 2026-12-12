@@ -36,19 +36,28 @@ const LABELS = [
     [/^\w+ \/api\/me\/2fa/, 'Double authentification'],
     [/^\w+ \/api\/(mail-settings|send-test-mail)/, 'Paramètres mail'],
     [/^\w+ \/api\/admin\/frizbi/, 'Paramètres SMS'],
-    [/^\w+ \/api\/.*(ad|directory)/i, 'Annuaire'],
+    [/^\w+ \/api\/admin\/key-requests/, 'Demandes de clés'],
+    [/^\w+ \/api\/admin\/backups/, 'Sauvegardes'],
+    [/^\w+ \/api\/admin\/cluster/, 'Haute disponibilité'],
+    [/^\w+ \/api\/(admin\/)?(ad|directory|azure)([\/-]|$)/i, 'Annuaire'],
     [/^\w+ \/api\/.*security/i, 'Sécurité'],
 ];
 const labelFor = (m, p) => (LABELS.find(([re]) => re.test(`${m} ${p}`)) || [null, 'Paramétrage'])[1];
 
 module.exports = async function registerAdminAudit(app, db, authenticateAdmin) {
+    // Table dans la base des journaux (schéma `logs`, voir db.js qui la crée et migre
+    // l'ancienne table de main) ; répété ici par sûreté, sans effet si elle existe.
+    // origin / origin_id : NULL = action faite sur ce backend, sinon ligne répliquée d'un pair.
     await db.exec(`
-        CREATE TABLE IF NOT EXISTS admin_audit (
+        CREATE TABLE IF NOT EXISTS logs.admin_audit (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ts DATETIME DEFAULT CURRENT_TIMESTAMP,
-            actor TEXT, action TEXT, target TEXT, method TEXT, path TEXT, status INTEGER, details TEXT, ip TEXT
+            actor TEXT, action TEXT, target TEXT, method TEXT, path TEXT, status INTEGER, details TEXT, ip TEXT,
+            origin TEXT,
+            origin_id INTEGER
         );
-        CREATE INDEX IF NOT EXISTS idx_admin_audit_ts ON admin_audit(id);
+        CREATE INDEX IF NOT EXISTS logs.idx_admin_audit_ts ON admin_audit(id);
+        CREATE UNIQUE INDEX IF NOT EXISTS logs.ux_admin_audit_origin ON admin_audit(origin, origin_id);
     `);
 
     const write = (r) => db.run('INSERT INTO admin_audit (actor, action, target, method, path, status, details, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

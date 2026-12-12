@@ -109,7 +109,8 @@ async function setupAnomalies(app, db, authenticateAdmin) {
             res.json({ current: cache.v, recent: await db.all("SELECT * FROM anomaly_alerts WHERE sent_at >= datetime('now', '-30 days') ORDER BY id DESC LIMIT 100") });
         } catch (e) { res.status(500).json({ message: e.message }); }
     });
-    const run = () => runAnomalyCheck(app, db).catch(e => console.error('[ANOMALIE] Contrôle en échec :', e.message));
+    // Plusieurs backends (cluster/) : seul le leader exécute la tâche planifiée.
+    const run = () => (app.locals.isLeader && !app.locals.isLeader()) ? null : runAnomalyCheck(app, db).catch(e => console.error('[ANOMALIE] Contrôle en échec :', e.message));
     setTimeout(run, 180e3);
     setInterval(run, 15 * 60e3);
 }

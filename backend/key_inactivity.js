@@ -62,7 +62,8 @@ async function runInactivityCheck(app, db) {
 }
 
 function scheduleInactivityCheck(app, db) {
-    const run = () => runInactivityCheck(app, db).catch(e => console.error('[KEYS] Contrôle d\'inactivité :', e.message));
+    // Plusieurs backends (cluster/) : seul le leader exécute la tâche planifiée.
+    const run = () => (app.locals.isLeader && !app.locals.isLeader()) ? null : runInactivityCheck(app, db).catch(e => console.error('[KEYS] Contrôle d\'inactivité :', e.message));
     setTimeout(run, 90 * 1000);
     setInterval(run, 24 * 3600 * 1000);
 }

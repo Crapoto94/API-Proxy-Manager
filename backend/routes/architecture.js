@@ -11,7 +11,7 @@
  *
  * Tout est calculé à la demande (cache 5 min) : la documentation suit la configuration et l'usage réels.
  */
-const { PERMISSIONS, permissionForLoggedEndpoint } = require('../permissions');
+const { PERMISSIONS, permissionForLoggedEndpoint, isControlEndpoint } = require('../permissions');
 
 const PERM = Object.fromEntries(PERMISSIONS.map(p => [p.id, p]));
 const hostOf = (u) => { try { const x = new URL(u); return x.host; } catch { return u || null; } };
@@ -83,9 +83,15 @@ module.exports = function registerArchitecture(app, db, authenticateAdmin) {
                  GROUP BY app_id, method, endpoint`, [since]),
         ]);
 
-        // Matrice application × service
-        const cells = {}; const byService = {}; const byApp = {};
+        // Matrice application × service. Les appels de contrôle (liste des modèles IA, suivi d'avancement
+        // d'une requête asynchrone) ne sont pas de vrais usages : ils sont exclus des flux et comptés à part.
+        const cells = {}; const byService = {}; const byApp = {}; const controlByService = {};
         for (const r of rows) {
+            if (isControlEndpoint(r.endpoint)) {
+                const ps = PERM[permissionForLoggedEndpoint(r.method, r.endpoint)]?.service || 'Autre';
+                controlByService[ps] = (controlByService[ps] || 0) + r.n;
+                continue;
+            }
             const permId = permissionForLoggedEndpoint(r.method, r.endpoint);
             const p = PERM[permId];
             const service = p?.service || (permId === 'glpi_read' ? 'GLPI' : 'Autre');
@@ -100,13 +106,41 @@ module.exports = function registerArchitecture(app, db, authenticateAdmin) {
         const permsByService = {};
         for (const p of PERMISSIONS) (permsByService[p.service] = permsByService[p.service] || []).push({ id: p.id, label: p.label, access: p.access });
 
+        // IA : chaque vrai appel est attribué au fournisseur qui a répondu (champ « provider » de la réponse
+        // journalisée) ; à défaut (requête asynchrone), au fournisseur du modèle demandé, sinon du modèle par défaut.
+        // La transcription va à Faster-Whisper. Sans cela, chaque fournisseur affichait le total du service IA.
+        const aiByProvider = {};
+        try {
+            const [models, settings, aiRows] = await Promise.all([
+                all('SELECT id, provider, name, model FROM ai_models'),
+                get('SELECT default_model_id FROM ai_settings WHERE id = 1'),
+                all(`SELECT endpoint, substr(response_payload, 1, 300) r, substr(payload, 1, 2000) p FROM proxy_logs
+                     WHERE timestamp >= datetime('now', ?) AND app_id IS NOT NULL AND endpoint LIKE '/api/v1/ai/%'
+                       AND endpoint NOT LIKE '/api/v1/ai/models%' AND endpoint NOT LIKE '/api/v1/ai/query-progress%'`, [since]),
+            ]);
+            const byModel = {};
+            for (const m of models) for (const k of [m.id, m.name, m.model]) if (k != null) byModel[String(k)] = m.provider;
+            const def = models.find(m => m.id === settings?.default_model_id)?.provider || null;
+            for (const r of aiRows) {
+                let prov = null;
+                if (String(r.endpoint).startsWith('/api/v1/ai/transcribe')) prov = 'whisper';
+                else {
+                    prov = (/"provider"\s*:\s*"([^"]+)"/.exec(r.r || '') || [])[1] || null;
+                    if (!prov) { const m = (/"model"\s*:\s*"?([^",}]+)"?/.exec(r.p || '') || [])[1]; prov = (m && byModel[m.trim()]) || def; }
+                }
+                const k = prov || 'inconnu';
+                aiByProvider[k] = (aiByProvider[k] || 0) + 1;
+            }
+        } catch (e) { console.error('[ARCHITECTURE] Attribution des appels IA :', e.message); }
+
         const dependencies = DEPENDENCIES.map(d => ({
             ...d,
             hosts: [...(conf[d.id]?.hosts || []), ...(d.fixedHosts || [])],
             enabled: conf[d.id]?.enabled ?? false,
             note: conf[d.id]?.note || null,
             permissions: permsByService[d.service] || [],
-            calls: byService[d.service] || 0,
+            calls: d.service === 'Intelligence Artificielle' ? (aiByProvider[d.id] || 0) : (byService[d.service] || 0),
+            control_calls: controlByService[d.service] || 0,
         }));
 
         return {
