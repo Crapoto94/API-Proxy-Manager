@@ -1,7 +1,25 @@
 {
-  "current": "2.1.0",
-  "generated_at": "2026-12-12T12:39:33.831Z",
+  "current": "2.2.0",
+  "generated_at": "2026-12-12T12:48:15.077Z",
   "releases": [
+    {
+      "version": "2.2.0",
+      "date": "2026-12-12T12:48:15.075Z",
+      "commit": null,
+      "title": "HTTPS sur le backend de secours, modèles de mail réparés",
+      "summary": [
+        "Accès direct au backend de secours en HTTPS (https://10.103.130.106:8002), il n'est plus joignable en HTTP",
+        "L'adresse réelle de l'application appelante est transmise au secours (filtrage par IP fiable)",
+        "Page Modèles de mail réparée (elle ne lisait pas la base de prod) et ajoutée au menu, avec la page Messages"
+      ],
+      "commits": [
+        {
+          "hash": "61e97c4",
+          "date": "2026-12-12T13:47:59+01:00",
+          "subject": "feat: HTTPS sur le backend de secours, page Modèles de mail réparée et ajoutée au menu"
+        }
+      ]
+    },
     {
       "version": "2.1.0",
       "date": "2026-12-12T13:39:26+01:00",
